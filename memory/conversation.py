@@ -1,9 +1,8 @@
-"""Local history, with optional semantic retrieval from the existing Chroma store."""
+"""SQLite conversation history with local MiniLM retrieval and legacy archive cleanup."""
 
 import re
-from uuid import uuid4
 
-from memory import database
+from memory import database, embeddings
 
 
 class ConversationMemory:
@@ -29,24 +28,15 @@ class ConversationMemory:
             db.execute(
                 "INSERT INTO conversations(question, reply) VALUES (?, ?)", (question, reply)
             )
-        if self.semantic:
-            self._vectors().add(documents=[self._format(question, reply)], ids=[uuid4().hex])
 
     @staticmethod
     def _format(question, reply):
         return f"User: {question}\nJarvis: {reply}"
 
     def get_recent_context(self, query, n_results=3):
-        if self.semantic:
-            collection = self._vectors()
-            size = collection.count()
-            if size:
-                result = collection.query(query_texts=[query], n_results=min(n_results, size))
-                return "\n---\n".join(result["documents"][0])[:4000]
-
         with database.connect() as db:
             rows = db.execute(
-                "SELECT question, reply FROM conversations ORDER BY id DESC LIMIT 100"
+                "SELECT id, question, reply, vector FROM conversations ORDER BY id DESC LIMIT 250"
             ).fetchall()
         if not rows:
             return ""
@@ -57,8 +47,18 @@ class ConversationMemory:
             return len(terms.intersection(re.findall(r"\w+", row["question"].casefold())))
 
         # Always retain the latest turn for follow-up questions.
-        selected = [rows[0], *sorted(rows[1:], key=relevance, reverse=True)[: n_results - 1]]
-        return "\n---\n".join(self._format(*row)[:1300] for row in reversed(selected))
+        extra = []
+        if self.semantic and len(rows) > 1 and embeddings.model_folder():
+            try:
+                extra = embeddings.relevant(rows[1:], query, n_results - 1)
+            except (ImportError, OSError, RuntimeError, ValueError):
+                pass
+        if not extra:
+            extra = sorted(rows[1:], key=relevance, reverse=True)[: n_results - 1]
+        selected = [rows[0], *extra]
+        return "\n---\n".join(
+            self._format(row["question"], row["reply"])[:1300] for row in reversed(selected)
+        )
 
     def clear_memory(self):
         if (database.DATA_DIR / "chroma" / "chroma.sqlite3").exists():

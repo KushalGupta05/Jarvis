@@ -33,6 +33,8 @@ def load_config(path=CONFIG):
                 config[section][key] = value
         if not config["llm"]["model"].strip():
             raise ValueError("Enter an Ollama model name.")
+        for key in ("model", "fallback_model"):
+            validate_model(config["llm"][key])
         if not all(isinstance(path, str) for path in config["memory"]["watch"]):
             raise ValueError("memory.watch must contain folder paths.")
         if config["stt"]["hotkey"].lower() not in ("win+j", "ctrl+space", "off"):
@@ -40,6 +42,11 @@ def load_config(path=CONFIG):
     except (ValueError, yaml.YAMLError) as exc:
         raise ValueError(f"Could not read {path.name}. {exc}") from exc
     return config
+
+
+def validate_model(name):
+    if any(fragment in name.casefold() for fragment in ("cloud", "://", "ollama.com")):
+        raise ValueError("Choose a local Ollama model for private assistant data.")
 
 
 def save_config(config, path=CONFIG):

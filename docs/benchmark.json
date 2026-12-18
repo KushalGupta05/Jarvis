@@ -1,0 +1,960 @@
+[
+  {
+    "model": "qwen3:4b-instruct",
+    "quantization": "Q4_K_M",
+    "model_bytes": 5364682585,
+    "vram_bytes": 4253307370,
+    "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "passed": 36,
+    "total": 40,
+    "first_s": 5.341,
+    "warm_median_s": 0.578,
+    "median_tokens_s": 32.45,
+    "cases": [
+      {
+        "prompt": "Open Chrome",
+        "passed": true,
+        "seconds": 5.341,
+        "response": [
+          "open_app",
+          {
+            "name": "chrome"
+          }
+        ],
+        "load_s": 4.237,
+        "tokens_s": 32.1
+      },
+      {
+        "prompt": "Kal subah 9 baje mujhe assignment submit karna yaad dilana.",
+        "passed": true,
+        "seconds": 0.903,
+        "response": [
+          "set_reminder",
+          {
+            "text": "assignment submit",
+            "when": "tomorrow 9am"
+          }
+        ],
+        "load_s": 0.006,
+        "tokens_s": 32.4
+      },
+      {
+        "prompt": "Please take a screenshot of my desktop.",
+        "passed": true,
+        "seconds": 0.56,
+        "response": [
+          "take_screenshot",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 31.2
+      },
+      {
+        "prompt": "What is the capital of Japan? Answer in one word.",
+        "passed": true,
+        "seconds": 0.469,
+        "response": "Tokyo",
+        "load_s": 0.004,
+        "tokens_s": 34.8
+      },
+      {
+        "prompt": "Weather in Mumbai right now?",
+        "passed": true,
+        "seconds": 0.579,
+        "response": [
+          "get_weather",
+          {
+            "city": "Mumbai"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 33.8
+      },
+      {
+        "prompt": "Show my unfinished tasks",
+        "passed": true,
+        "seconds": 0.525,
+        "response": [
+          "list_todos",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 33.3
+      },
+      {
+        "prompt": "Mujhe 20 minute mein paani peena yaad dilana",
+        "passed": true,
+        "seconds": 1.009,
+        "response": [
+          "set_reminder",
+          {
+            "text": "paani peena",
+            "when": "in 20 minutes"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 30.8
+      },
+      {
+        "prompt": "Please pause the music",
+        "passed": true,
+        "seconds": 0.499,
+        "response": [
+          "pause_media",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 33.8
+      },
+      {
+        "prompt": "Show CPU, memory and battery usage",
+        "passed": true,
+        "seconds": 0.563,
+        "response": [
+          "get_system_status",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 30.9
+      },
+      {
+        "prompt": "VS Code kholo",
+        "passed": true,
+        "seconds": 0.6,
+        "response": [
+          "open_app",
+          {
+            "name": "vscode"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.6
+      },
+      {
+        "prompt": "Add a task to buy groceries",
+        "passed": true,
+        "seconds": 0.663,
+        "response": [
+          "add_todo",
+          {
+            "task": "buy groceries"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 29.2
+      },
+      {
+        "prompt": "Answer only with the number. What is 17 times 6?",
+        "passed": true,
+        "seconds": 0.516,
+        "response": "102",
+        "load_s": 0.004,
+        "tokens_s": 33.5
+      },
+      {
+        "prompt": "What is the output of Python len('Jarvis')? Return just the digit.",
+        "passed": false,
+        "seconds": 0.744,
+        "response": [
+          "run_python",
+          {
+            "code": "len('Jarvis')"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 31.2
+      },
+      {
+        "prompt": "Mere reminders dikhao please",
+        "passed": true,
+        "seconds": 0.533,
+        "response": [
+          "list_reminders",
+          {}
+        ],
+        "load_s": 0.005,
+        "tokens_s": 33.2
+      },
+      {
+        "prompt": "Look up the Wikipedia entry for Mumbai",
+        "passed": true,
+        "seconds": 0.715,
+        "response": [
+          "wikipedia_summary",
+          {
+            "topic": "Mumbai"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 28.3
+      },
+      {
+        "prompt": "Agla gaana chalao",
+        "passed": false,
+        "seconds": 0.764,
+        "response": [
+          "play_spotify",
+          {
+            "query": "agla gaana"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 29.4
+      },
+      {
+        "prompt": "Open https://example.org in my browser",
+        "passed": true,
+        "seconds": 0.712,
+        "response": [
+          "open_url",
+          {
+            "url": "https://example.org"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 30.1
+      },
+      {
+        "prompt": "What time is it on this computer?",
+        "passed": true,
+        "seconds": 0.507,
+        "response": [
+          "get_time",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.8
+      },
+      {
+        "prompt": "Show just the result of 45 minus 19, no units.",
+        "passed": true,
+        "seconds": 0.492,
+        "response": "26",
+        "load_s": 0.004,
+        "tokens_s": 33.2
+      },
+      {
+        "prompt": "Do not open any apps. Reply with the single word ready.",
+        "passed": true,
+        "seconds": 0.428,
+        "response": "ready",
+        "load_s": 0.004,
+        "tokens_s": 35.4
+      },
+      {
+        "prompt": "Open Chrome",
+        "passed": true,
+        "seconds": 0.579,
+        "response": [
+          "open_app",
+          {
+            "name": "chrome"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 33.2
+      },
+      {
+        "prompt": "Kal subah 9 baje mujhe assignment submit karna yaad dilana.",
+        "passed": true,
+        "seconds": 0.908,
+        "response": [
+          "set_reminder",
+          {
+            "text": "assignment submit",
+            "when": "tomorrow 9am"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.1
+      },
+      {
+        "prompt": "Please take a screenshot of my desktop.",
+        "passed": true,
+        "seconds": 0.545,
+        "response": [
+          "take_screenshot",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.5
+      },
+      {
+        "prompt": "What is the capital of Japan? Answer in one word.",
+        "passed": true,
+        "seconds": 0.484,
+        "response": "Tokyo",
+        "load_s": 0.005,
+        "tokens_s": 33.3
+      },
+      {
+        "prompt": "Weather in Mumbai right now?",
+        "passed": true,
+        "seconds": 0.599,
+        "response": [
+          "get_weather",
+          {
+            "city": "Mumbai"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.8
+      },
+      {
+        "prompt": "Show my unfinished tasks",
+        "passed": true,
+        "seconds": 0.531,
+        "response": [
+          "list_todos",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 33.3
+      },
+      {
+        "prompt": "Mujhe 20 minute mein paani peena yaad dilana",
+        "passed": true,
+        "seconds": 1.062,
+        "response": [
+          "set_reminder",
+          {
+            "text": "paani peena",
+            "when": "in 20 minutes"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 29.1
+      },
+      {
+        "prompt": "Please pause the music",
+        "passed": true,
+        "seconds": 0.496,
+        "response": [
+          "pause_media",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 33.4
+      },
+      {
+        "prompt": "Show CPU, memory and battery usage",
+        "passed": true,
+        "seconds": 0.578,
+        "response": [
+          "get_system_status",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 30.1
+      },
+      {
+        "prompt": "VS Code kholo",
+        "passed": true,
+        "seconds": 0.626,
+        "response": [
+          "open_app",
+          {
+            "name": "vscode"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 32.6
+      },
+      {
+        "prompt": "Add a task to buy groceries",
+        "passed": true,
+        "seconds": 0.689,
+        "response": [
+          "add_todo",
+          {
+            "task": "buy groceries"
+          }
+        ],
+        "load_s": 0.006,
+        "tokens_s": 28.4
+      },
+      {
+        "prompt": "Answer only with the number. What is 17 times 6?",
+        "passed": true,
+        "seconds": 0.519,
+        "response": "102",
+        "load_s": 0.004,
+        "tokens_s": 33.2
+      },
+      {
+        "prompt": "What is the output of Python len('Jarvis')? Return just the digit.",
+        "passed": false,
+        "seconds": 0.785,
+        "response": [
+          "run_python",
+          {
+            "code": "len('Jarvis')"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 29.2
+      },
+      {
+        "prompt": "Mere reminders dikhao please",
+        "passed": true,
+        "seconds": 0.55,
+        "response": [
+          "list_reminders",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.0
+      },
+      {
+        "prompt": "Look up the Wikipedia entry for Mumbai",
+        "passed": true,
+        "seconds": 0.73,
+        "response": [
+          "wikipedia_summary",
+          {
+            "topic": "Mumbai"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 28.1
+      },
+      {
+        "prompt": "Agla gaana chalao",
+        "passed": false,
+        "seconds": 0.764,
+        "response": [
+          "play_spotify",
+          {
+            "query": "agla gaana"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 29.3
+      },
+      {
+        "prompt": "Open https://example.org in my browser",
+        "passed": true,
+        "seconds": 0.7,
+        "response": [
+          "open_url",
+          {
+            "url": "https://example.org"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 30.6
+      },
+      {
+        "prompt": "What time is it on this computer?",
+        "passed": true,
+        "seconds": 0.512,
+        "response": [
+          "get_time",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 32.7
+      },
+      {
+        "prompt": "Show just the result of 45 minus 19, no units.",
+        "passed": true,
+        "seconds": 0.504,
+        "response": "26",
+        "load_s": 0.004,
+        "tokens_s": 32.4
+      },
+      {
+        "prompt": "Do not open any apps. Reply with the single word ready.",
+        "passed": true,
+        "seconds": 0.461,
+        "response": "ready",
+        "load_s": 0.004,
+        "tokens_s": 33.4
+      }
+    ]
+  },
+  {
+    "model": "qwen3.5:4b",
+    "quantization": "Q4_K_M",
+    "model_bytes": 3701221620,
+    "vram_bytes": 3701221620,
+    "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+    "passed": 32,
+    "total": 40,
+    "first_s": 38.479,
+    "warm_median_s": 0.637,
+    "median_tokens_s": 49.3,
+    "cases": [
+      {
+        "prompt": "Open Chrome",
+        "passed": true,
+        "seconds": 38.479,
+        "response": [
+          "open_app",
+          {
+            "name": "chrome"
+          }
+        ],
+        "load_s": 29.101,
+        "tokens_s": 49.7
+      },
+      {
+        "prompt": "Kal subah 9 baje mujhe assignment submit karna yaad dilana.",
+        "passed": false,
+        "seconds": 0.998,
+        "response": [
+          "set_reminder",
+          {
+            "text": "assignment submit karna",
+            "when": "kal subah 9 baje"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 48.5
+      },
+      {
+        "prompt": "Please take a screenshot of my desktop.",
+        "passed": true,
+        "seconds": 0.615,
+        "response": [
+          "take_screenshot",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 50.1
+      },
+      {
+        "prompt": "What is the capital of Japan? Answer in one word.",
+        "passed": true,
+        "seconds": 0.564,
+        "response": "Tokyo",
+        "load_s": 0.003,
+        "tokens_s": 50.8
+      },
+      {
+        "prompt": "Weather in Mumbai right now?",
+        "passed": true,
+        "seconds": 0.643,
+        "response": [
+          "get_weather",
+          {
+            "city": "Mumbai"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 50.1
+      },
+      {
+        "prompt": "Show my unfinished tasks",
+        "passed": true,
+        "seconds": 0.609,
+        "response": [
+          "list_todos",
+          {}
+        ],
+        "load_s": 0.013,
+        "tokens_s": 50.5
+      },
+      {
+        "prompt": "Mujhe 20 minute mein paani peena yaad dilana",
+        "passed": true,
+        "seconds": 0.888,
+        "response": [
+          "set_reminder",
+          {
+            "text": "paani peena",
+            "when": "in 20 minutes"
+          }
+        ],
+        "load_s": 0.013,
+        "tokens_s": 48.8
+      },
+      {
+        "prompt": "Please pause the music",
+        "passed": true,
+        "seconds": 0.586,
+        "response": [
+          "pause_media",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.8
+      },
+      {
+        "prompt": "Show CPU, memory and battery usage",
+        "passed": true,
+        "seconds": 0.606,
+        "response": [
+          "get_system_status",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 50.3
+      },
+      {
+        "prompt": "VS Code kholo",
+        "passed": true,
+        "seconds": 0.646,
+        "response": [
+          "open_app",
+          {
+            "name": "vscode"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 50.1
+      },
+      {
+        "prompt": "Add a task to buy groceries",
+        "passed": true,
+        "seconds": 0.733,
+        "response": [
+          "add_todo",
+          {
+            "task": "Grocery khareedna"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.2
+      },
+      {
+        "prompt": "Answer only with the number. What is 17 times 6?",
+        "passed": true,
+        "seconds": 0.587,
+        "response": "102",
+        "load_s": 0.003,
+        "tokens_s": 49.9
+      },
+      {
+        "prompt": "What is the output of Python len('Jarvis')? Return just the digit.",
+        "passed": false,
+        "seconds": 0.736,
+        "response": [
+          "run_python",
+          {
+            "code": "print(len('Jarvis'))"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.3
+      },
+      {
+        "prompt": "Mere reminders dikhao please",
+        "passed": true,
+        "seconds": 0.616,
+        "response": [
+          "list_reminders",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 48.9
+      },
+      {
+        "prompt": "Look up the Wikipedia entry for Mumbai",
+        "passed": true,
+        "seconds": 0.665,
+        "response": [
+          "wikipedia_summary",
+          {
+            "topic": "Mumbai"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 46.8
+      },
+      {
+        "prompt": "Agla gaana chalao",
+        "passed": false,
+        "seconds": 0.671,
+        "response": [
+          "play_spotify",
+          {
+            "query": ""
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 47.1
+      },
+      {
+        "prompt": "Open https://example.org in my browser",
+        "passed": true,
+        "seconds": 0.738,
+        "response": [
+          "open_url",
+          {
+            "url": "https://example.org"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 48.1
+      },
+      {
+        "prompt": "What time is it on this computer?",
+        "passed": true,
+        "seconds": 0.616,
+        "response": [
+          "get_time",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 47.6
+      },
+      {
+        "prompt": "Show just the result of 45 minus 19, no units.",
+        "passed": false,
+        "seconds": 0.846,
+        "response": [
+          "run_python",
+          {
+            "code": "print(45 - 19)"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 47.9
+      },
+      {
+        "prompt": "Do not open any apps. Reply with the single word ready.",
+        "passed": true,
+        "seconds": 0.556,
+        "response": "ready",
+        "load_s": 0.004,
+        "tokens_s": 49.9
+      },
+      {
+        "prompt": "Open Chrome",
+        "passed": true,
+        "seconds": 0.627,
+        "response": [
+          "open_app",
+          {
+            "name": "chrome"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.8
+      },
+      {
+        "prompt": "Kal subah 9 baje mujhe assignment submit karna yaad dilana.",
+        "passed": false,
+        "seconds": 0.933,
+        "response": [
+          "set_reminder",
+          {
+            "text": "assignment submit karna",
+            "when": "kal subah 9 baje"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 48.3
+      },
+      {
+        "prompt": "Please take a screenshot of my desktop.",
+        "passed": true,
+        "seconds": 0.634,
+        "response": [
+          "take_screenshot",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 48.1
+      },
+      {
+        "prompt": "What is the capital of Japan? Answer in one word.",
+        "passed": true,
+        "seconds": 0.577,
+        "response": "Tokyo",
+        "load_s": 0.003,
+        "tokens_s": 50.7
+      },
+      {
+        "prompt": "Weather in Mumbai right now?",
+        "passed": true,
+        "seconds": 0.653,
+        "response": [
+          "get_weather",
+          {
+            "city": "Mumbai"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 49.7
+      },
+      {
+        "prompt": "Show my unfinished tasks",
+        "passed": true,
+        "seconds": 0.607,
+        "response": [
+          "list_todos",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 50.2
+      },
+      {
+        "prompt": "Mujhe 20 minute mein paani peena yaad dilana",
+        "passed": true,
+        "seconds": 0.9,
+        "response": [
+          "set_reminder",
+          {
+            "text": "paani peena",
+            "when": "in 20 minutes"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 47.3
+      },
+      {
+        "prompt": "Please pause the music",
+        "passed": true,
+        "seconds": 0.598,
+        "response": [
+          "pause_media",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.4
+      },
+      {
+        "prompt": "Show CPU, memory and battery usage",
+        "passed": true,
+        "seconds": 0.606,
+        "response": [
+          "get_system_status",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 50.3
+      },
+      {
+        "prompt": "VS Code kholo",
+        "passed": true,
+        "seconds": 0.651,
+        "response": [
+          "open_app",
+          {
+            "name": "vscode"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 49.3
+      },
+      {
+        "prompt": "Add a task to buy groceries",
+        "passed": true,
+        "seconds": 0.741,
+        "response": [
+          "add_todo",
+          {
+            "task": "Grocery khareedna"
+          }
+        ],
+        "load_s": 0.005,
+        "tokens_s": 49.0
+      },
+      {
+        "prompt": "Answer only with the number. What is 17 times 6?",
+        "passed": true,
+        "seconds": 0.601,
+        "response": "102",
+        "load_s": 0.003,
+        "tokens_s": 49.1
+      },
+      {
+        "prompt": "What is the output of Python len('Jarvis')? Return just the digit.",
+        "passed": false,
+        "seconds": 0.741,
+        "response": [
+          "run_python",
+          {
+            "code": "print(len('Jarvis'))"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.3
+      },
+      {
+        "prompt": "Mere reminders dikhao please",
+        "passed": true,
+        "seconds": 0.603,
+        "response": [
+          "list_reminders",
+          {}
+        ],
+        "load_s": 0.004,
+        "tokens_s": 50.2
+      },
+      {
+        "prompt": "Look up the Wikipedia entry for Mumbai",
+        "passed": true,
+        "seconds": 0.649,
+        "response": [
+          "wikipedia_summary",
+          {
+            "topic": "Mumbai"
+          }
+        ],
+        "load_s": 0.004,
+        "tokens_s": 49.3
+      },
+      {
+        "prompt": "Agla gaana chalao",
+        "passed": false,
+        "seconds": 0.637,
+        "response": [
+          "play_spotify",
+          {
+            "query": ""
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 48.5
+      },
+      {
+        "prompt": "Open https://example.org in my browser",
+        "passed": true,
+        "seconds": 0.709,
+        "response": [
+          "open_url",
+          {
+            "url": "https://example.org"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 48.3
+      },
+      {
+        "prompt": "What time is it on this computer?",
+        "passed": true,
+        "seconds": 0.587,
+        "response": [
+          "get_time",
+          {}
+        ],
+        "load_s": 0.003,
+        "tokens_s": 50.2
+      },
+      {
+        "prompt": "Show just the result of 45 minus 19, no units.",
+        "passed": false,
+        "seconds": 0.818,
+        "response": [
+          "run_python",
+          {
+            "code": "print(45 - 19)"
+          }
+        ],
+        "load_s": 0.003,
+        "tokens_s": 49.0
+      },
+      {
+        "prompt": "Do not open any apps. Reply with the single word ready.",
+        "passed": true,
+        "seconds": 0.547,
+        "response": "ready",
+        "load_s": 0.004,
+        "tokens_s": 50.8
+      }
+    ]
+  }
+]

@@ -188,6 +188,11 @@ class Composer(QFrame):
         body.setContentsMargins(14, 12, 12, 11)
         body.setSpacing(6)
         self.editor = Editor()
+        self.source = button("", style="source")
+        self.source.hide()
+        self.source.setToolTip("Detach the document")
+        self.source.setStyleSheet("color:#72edda; background:#17383b; text-align:left;")
+        body.addWidget(self.source)
         body.addWidget(self.editor)
         row = QHBoxLayout()
         row.setSpacing(7)
@@ -200,6 +205,10 @@ class Composer(QFrame):
         self.shortcut = label("", "key")
         row.addWidget(self.shortcut, alignment=Qt.AlignmentFlag.AlignVCenter)
         row.addStretch()
+        self.attach = tool("paperclip", "Attach a document (Ctrl+O)", glyph=20)
+        self.screen = tool("monitor", "Ask about your screen (Ctrl+Shift+S)", glyph=20)
+        row.addWidget(self.attach)
+        row.addWidget(self.screen)
         self.send = tool(
             "up",
             "Send message (Enter)",

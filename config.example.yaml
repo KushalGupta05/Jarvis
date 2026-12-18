@@ -3,15 +3,16 @@ user:
   name: ""
   language: Hinglish
 llm:
-  model: qwen2.5
-  fallback_model: llama3.2
+  model: qwen3:4b-instruct
+  fallback_model: qwen3.5:4b
 tts:
   enabled: false
-  voice: ""  # Empty selects the default Windows voice.
+  voice: "piper:auto"  # English or Hindi by script. Empty uses the Windows default.
 stt:
   model: small
   hotkey: win+j
+  wake_word: false  # Enable explicitly to monitor the microphone while idle.
 memory:
   enabled: true
-  semantic: false
+  semantic: true
   watch: []  # Optional absolute paths to folders to watch for edits.

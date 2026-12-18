@@ -19,6 +19,13 @@ def main():
                 break
             if text:
                 try:
+                    if text.startswith("/attach "):
+                        print("Attached", assistant.attach(text[8:].strip().strip('"')))
+                        continue
+                    if text == "/detach":
+                        assistant.attach(None)
+                        print("Document detached.")
+                        continue
                     print(f"\nJarvis > {assistant.reply(text)}")
                 except Exception as exc:
                     print(f"Could not finish the request. {exc}")

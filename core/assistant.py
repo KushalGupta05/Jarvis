@@ -2,7 +2,10 @@
 
 import re
 
+from core import commands, vision
+from core.documents import Document
 from core.llm import LLMBrain
+from core.plans import request_plan
 from memory import injector
 from memory.conversation import ConversationMemory
 from tools import ToolRouter, pc_control, reminders, web
@@ -20,13 +23,18 @@ LOCAL = {
     "my reminders": reminders.list_reminders,
     "help": lambda: (
         "Try System status, Add task buy coffee, My tasks, Complete task 1, "
-        "Remind me to stretch in 20 minutes, My reminders, or Pending actions."
+        "Remind me to stretch in 20 minutes, Kal subah 9 baje meeting yaad dilana, "
+        "My reminders, or Pending actions.\n\n"
+        "Connect up to five commands with 'then' or 'phir'. Use 'Screen: What is this error?' "
+        "to review a screen capture. Use the paperclip or /attach in the console for documents."
     ),
 }
 
 
 class Assistant:
     def __init__(self, config):
+        self.document = None
+        self.capture = vision.capture
         self.memory = ConversationMemory(config["memory"]["semantic"])
         self.router = ToolRouter(self.memory)
         self.configure(config)
@@ -35,6 +43,12 @@ class Assistant:
         self.config = config
         self.llm = LLMBrain(config["llm"]["model"], config["llm"]["fallback_model"])
         self.memory.semantic = config["memory"]["semantic"]
+
+    def attach(self, path):
+        self.document = None
+        if path:
+            self.document = Document(path)
+        return self.document.name if self.document else ""
 
     def reply(self, text, *, typed=True):
         text = text.strip()
@@ -49,25 +63,56 @@ class Assistant:
             return self.router.pending.list()
         if command == "clear memory":
             return self.router.route("clear_memory", {})
+        if command.startswith("screen:") or command in {
+            "what's on my screen",
+            "explain my screen",
+            "screen samjhao",
+        }:
+            question = (
+                text.partition(":")[2].strip()
+                or "Describe the visible screen and suggest the next step."
+            )
+            return vision.review(self.router.pending, self.llm, question, self.capture)
+        if command.startswith("document:"):
+            if not self.document:
+                return "Attach a document first."
+            return self.document.answer(
+                text.partition(":")[2].strip() or "Summarize this document.",
+                self.llm,
+                self.config["memory"]["semantic"],
+            )
+        if parts := commands.steps(text):
+            return request_plan(
+                self.router.pending, parts, lambda part: self._single(part, typed=typed)
+            )
+        return self._single(text, typed=typed)
+
+    def _single(self, text, *, typed=True):
+        normalized = commands.normalize(text)
+        command = commands.ALIASES.get(normalized.casefold(), normalized.casefold())
+        if name := commands.app_to_open(normalized):
+            return self.router.route("open_app", {"name": name})
         if command in {"screenshot", "take a screenshot", "take screenshot"}:
             return self.router.route("take_screenshot", {})
+        if command in commands.MEDIA:
+            return self.router.route(commands.MEDIA[command], {})
         if command in LOCAL:
             return LOCAL[command]()
-        if match := re.fullmatch(r"add (?:todo|task)\s+(.+)", text, re.IGNORECASE | re.DOTALL):
+        if match := re.fullmatch(
+            r"(?:add (?:todo|task)|task add karo|task jodo)\s+(.+)",
+            normalized,
+            re.IGNORECASE | re.DOTALL,
+        ):
             return reminders.add_todo(match[1])
         if match := re.fullmatch(r"complete (?:todo|task)\s+#?(\d+)", text, re.IGNORECASE):
             return reminders.complete_todo(match[1])
         if match := re.fullmatch(r"delete reminder\s+#?(\d+)", text, re.IGNORECASE):
             return self.router.route("delete_reminder", {"reminder_id": match[1]})
-        if match := re.fullmatch(
-            r"(?:remind me to|set a reminder to)\s+(.+?)\s+"
-            r"(in \d+\s*\w+|(?:today|tomorrow)(?: at)? .+|at .+)",
-            text.rstrip("."),
-            re.IGNORECASE,
-        ):
-            when = re.sub(r"\bat\s+", "", match[2], flags=re.IGNORECASE)
-            return reminders.set_reminder(match[1], when)
+        if reminder := commands.reminder(text):
+            return reminders.set_reminder(*reminder)
         if match := re.fullmatch(r"search (?:the )?web(?: for)?\s+(.+)", text, re.IGNORECASE):
+            if not typed:
+                return self.router.route("web_search", {"query": match[1]})
             return web.web_search(match[1])
 
         remember = self.config["memory"]["enabled"]

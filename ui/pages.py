@@ -14,7 +14,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from core.config import save_config
+from core import startup
+from core.config import save_config, validate_model
 from tools import reminders
 from ui.art import MINT, icon
 from ui.widgets import button, clear_layout, label, scroll_area, tool
@@ -46,6 +47,9 @@ class Settings(QWidget):
         self.model = QLineEdit()
         self.language = QLineEdit()
         self.voice = Choice()
+        self.voice.addItem("Piper · Auto (EN / HI)", "piper:auto")
+        self.voice.addItem("Piper · Ryan (EN)", "piper:en")
+        self.voice.addItem("Piper · Rohan (HI)", "piper:hi")
         self.voice.addItem("Windows default", "")
         for name in voices:
             self.voice.addItem(name, name)
@@ -57,7 +61,7 @@ class Settings(QWidget):
             ("Ollama model", self.model),
             ("Reply language", self.language),
             ("Hold to talk", self.hotkey),
-            ("Windows voice", self.voice),
+            ("Voice", self.voice),
         ):
             row = QHBoxLayout()
             caption = label(title, "section")
@@ -68,8 +72,20 @@ class Settings(QWidget):
             body.addLayout(row)
         self.speech = QCheckBox("Read replies aloud")
         self.memory = QCheckBox("Remember conversations and preferences")
+        self.wake = QCheckBox("Listen for “Hey Jarvis”")
+        self.semantic = QCheckBox("Find related conversations and passages")
+        self.autorun = QCheckBox("Start in the tray when I sign in to Windows")
         body.addWidget(self.speech)
+        body.addWidget(self.wake)
+        privacy = label(
+            "While ready, the microphone checks for the wake phrase locally. Pause briefly after saying it.",
+            "small",
+        )
+        privacy.setWordWrap(True)
+        body.addWidget(privacy)
+        body.addWidget(self.autorun)
         body.addWidget(self.memory)
+        body.addWidget(self.semantic)
         hint = label(
             "Turning memory off keeps saved history on this PC. Clearing it requires confirmation.",
             "small",
@@ -80,6 +96,7 @@ class Settings(QWidget):
         body.addWidget(self.clear)
         self.warning = label("", "small")
         self.warning.setWordWrap(True)
+        self.warning.setVisible(False)
         outer.addWidget(self.warning)
         self.apply = button("Save settings", self.save, "primary")
         outer.addWidget(self.apply)
@@ -90,26 +107,50 @@ class Settings(QWidget):
         self.model.setText(config["llm"]["model"])
         self.language.setText(config["user"]["language"])
         self.hotkey.setCurrentIndex(self.hotkey.findData(config["stt"]["hotkey"].lower()))
-        self.voice.setCurrentIndex(max(0, self.voice.findData(config["tts"]["voice"])))
+        index = self.voice.findData(config["tts"]["voice"])
+        self.voice.setCurrentIndex(index if index >= 0 else self.voice.findData(""))
+        self.wake.setChecked(config["stt"]["wake_word"])
+        self.semantic.setChecked(config["memory"]["semantic"])
+        try:
+            self.autorun.setChecked(startup.enabled())
+            self.autorun.setEnabled(True)
+        except OSError:
+            self.autorun.setEnabled(False)
+            self.autorun.setToolTip("Windows denied access to startup preferences.")
         self.speech.setChecked(config["tts"]["enabled"])
         self.memory.setChecked(config["memory"]["enabled"])
         self.warning.clear()
+        self.warning.hide()
 
     def save(self):
         model, language = self.model.text().strip(), self.language.text().strip()
         if not model or not language:
             self.warning.setText("Enter a model and a reply language to continue.")
+            self.warning.show()
             return
         config = self.config
         config["user"].update(name=self.name.text().strip(), language=language)
         config["llm"]["model"] = model
         config["stt"]["hotkey"] = self.hotkey.currentData()
+        config["stt"]["wake_word"] = self.wake.isChecked()
         config["tts"].update(enabled=self.speech.isChecked(), voice=self.voice.currentData())
         config["memory"]["enabled"] = self.memory.isChecked()
+        config["memory"]["semantic"] = self.semantic.isChecked()
         try:
-            save_config(config)
-        except OSError as exc:
+            validate_model(model)
+            before = self.autorun.isEnabled() and startup.enabled()
+            change = self.autorun.isEnabled() and before != self.autorun.isChecked()
+            if change:
+                startup.set_enabled(not before)
+            try:
+                save_config(config)
+            except OSError:
+                if change:
+                    startup.set_enabled(before)
+                raise
+        except (OSError, ValueError) as exc:
             self.warning.setText(str(exc))
+            self.warning.show()
             return
         self.saved.emit(config)
 

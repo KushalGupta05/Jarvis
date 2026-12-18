@@ -10,6 +10,9 @@
 *.db*
 *.wav
 *.mp3
+*.onnx
+*.gguf
+*.safetensors
 *.log
 *.pem
 *.key

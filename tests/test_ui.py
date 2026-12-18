@@ -1,13 +1,15 @@
 import os
 import unittest
+from concurrent.futures import Future
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import uuid4
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QObject, Qt
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication, QPushButton
@@ -15,6 +17,8 @@ from PyQt6.QtWidgets import QApplication, QPushButton
 from core.config import DEFAULTS
 from memory import database
 from tools import reminders
+from ui.app import claim_desktop
+from ui.capture import ScreenCapture
 from ui.chat_panel import ChatPanel, MessageText
 from ui.workers import JarvisWorker
 
@@ -56,6 +60,19 @@ class PanelTests(unittest.TestCase):
         self.panel.new_button.click()
         self.assertEqual(self.panel.thread.currentIndex(), 0)
 
+    def test_second_launch_reopens_first_panel(self):
+        name = "JarvisTest-" + uuid4().hex
+        self.panel.hide()
+        server = claim_desktop(self.app, self.panel.show, name=name)
+        self.addCleanup(server.deleteLater)
+        self.addCleanup(server.close)
+        if not server.isListening():
+            self.skipTest(server.errorString())
+        connected = QSignalSpy(server.newConnection)
+        self.assertIsNone(claim_desktop(self.app, self.panel.show, name=name))
+        self.assertTrue(len(connected) or connected.wait(2000))
+        self.assertTrue(self.panel.isVisible())
+
     def test_web_prefill_and_escaped_output(self):
         self.panel.quick["globe"].click()
         self.assertEqual(self.panel.input_box.toPlainText(), "Search web for ")
@@ -65,6 +82,43 @@ class PanelTests(unittest.TestCase):
         message = self.panel.findChild(MessageText)
         self.assertEqual(message.toPlainText(), text)
         self.assertGreater(message.height(), 40)
+
+    def test_screen_capture_temporarily_hides_panel_and_orb(self):
+        host = QObject()
+        host.closing = False
+        host.chat_panel = self.panel
+        host.orb = QPushButton()
+        host.orb.show()
+        self.addCleanup(host.orb.close)
+        visible = []
+
+        def fake_grab():
+            visible.append([self.panel.isVisible(), host.orb.isVisible()])
+            return b"sample"
+
+        capture = ScreenCapture(host)
+        future = Future()
+        with patch("ui.capture.capture", side_effect=fake_grab):
+            capture.hide_windows(future)
+            for _ in range(100):
+                if future.done():
+                    break
+                QTest.qWait(10)
+            self.assertEqual(future.result(timeout=0), b"sample")
+        self.assertEqual(visible, [[False, False]])
+        self.assertTrue(self.panel.isVisible() and host.orb.isVisible())
+
+    def test_wake_read_error_restores_idle_status(self):
+        worker = JarvisWorker(self.config)
+        worker.wake_enabled.set()
+        states = QSignalSpy(worker.state_changed)
+        with (
+            patch.object(worker.wake, "triggered", return_value=True),
+            patch("ui.workers.command_audio", side_effect=OSError("disconnected")),
+        ):
+            worker.next_request()
+        self.assertEqual([state[0] for state in states], ["handsfree", "idle"])
+        self.assertFalse(worker.monitoring)
 
     def test_tasks_and_reminders(self):
         self.panel.quick["tasks"].click()
@@ -123,6 +177,82 @@ class PanelTests(unittest.TestCase):
             self.assertTrue(replies.wait(3000))
             self.assertEqual(replies[0], ["Jarvis", "No open todos."])
             self.assertIsNone(worker.stt)
+        finally:
+            worker.stop()
+            self.assertTrue(worker.wait(3000))
+
+    def test_composer_keeps_attached_questions_out_of_command_mode(self):
+        submitted = QSignalSpy(self.panel.message_submitted)
+        detached = QSignalSpy(self.panel.document_selected)
+        self.panel.document_changed("exam.txt")
+        self.panel.input_box.setPlainText("Open Chrome")
+        self.panel.submit_current_text()
+        self.assertEqual(submitted[0][0], "Document: Open Chrome")
+        self.panel.composer.source.click()
+        self.assertEqual(detached[0][0], "")
+        self.assertFalse(self.panel.composer.source.isVisible())
+
+    def test_screen_button_sends_question_for_review(self):
+        submitted = QSignalSpy(self.panel.message_submitted)
+        self.panel.input_box.setPlainText("Find the warning")
+        self.panel.composer.screen.click()
+        self.assertEqual(submitted[0][0], "Screen: Find the warning")
+
+    @patch("ui.pages.startup.enabled", side_effect=PermissionError("disabled"))
+    @patch("ui.pages.save_config")
+    def test_settings_work_when_startup_is_unavailable(self, save, _enabled):
+        self.panel.open_settings()
+        self.assertFalse(self.panel.settings.autorun.isEnabled())
+        self.panel.settings.wake.setChecked(True)
+        self.panel.settings.semantic.setChecked(True)
+        self.panel.settings.apply.click()
+        config = save.call_args.args[0]
+        self.assertTrue(config["stt"]["wake_word"])
+        self.assertTrue(config["memory"]["semantic"])
+
+    def test_worker_suspends_wake_during_playback_or_requests(self):
+        worker = JarvisWorker(self.config)
+        self.assertFalse(worker.monitoring_allowed())
+        worker.wake_enabled.set()
+        self.assertTrue(worker.monitoring_allowed())
+        worker.speaking.set()
+        self.assertFalse(worker.monitoring_allowed())
+        worker.speaking.clear()
+        worker.enqueue_text("time")
+        self.assertFalse(worker.monitoring_allowed())
+
+    def test_wake_status_and_instructions(self):
+        self.panel.wake_changed(True)
+        self.assertIn("Wake mic on", self.panel.status.text())
+        self.panel.set_status("handsfree")
+        self.assertIn("pause to send", self.panel.composer.hint.text())
+        self.panel.set_status("listening")
+        self.assertIn("Release", self.panel.composer.hint.text())
+
+    def test_wake_failure_does_not_break_keyboard_commands(self):
+        worker = JarvisWorker(self.config)
+        worker.wake_enabled.set()
+        spy = QSignalSpy(worker.message_generated)
+        with patch.object(worker.wake, "triggered", side_effect=RuntimeError("missing mic")):
+            self.assertIsNone(worker.next_request())
+        self.assertFalse(worker.wake_enabled.is_set())
+        self.assertIn("missing mic", spy[0][1])
+        worker.enqueue_text("time")
+        self.assertEqual(worker.next_request(), ("text", "time"))
+
+    def test_document_worker_round_trip(self):
+        path = database.DATA_DIR / "example.txt"
+        path.write_text("The exam is Tuesday.")
+        worker = JarvisWorker(self.config)
+        spy = QSignalSpy(worker.attachment_changed)
+        worker.start()
+        try:
+            worker.attach(str(path))
+            self.assertTrue(spy.wait(3000))
+            self.assertEqual(spy[0][0], "example.txt")
+            worker.attach("")
+            self.assertTrue(spy.wait(3000))
+            self.assertEqual(spy[1][0], "")
         finally:
             worker.stop()
             self.assertTrue(worker.wait(3000))

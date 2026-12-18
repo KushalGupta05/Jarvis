@@ -39,3 +39,5 @@ def init_db():
                 completed_at TEXT
             );
         """)
+        if "vector" not in {row["name"] for row in db.execute("PRAGMA table_info(conversations)")}:
+            db.execute("ALTER TABLE conversations ADD COLUMN vector BLOB")

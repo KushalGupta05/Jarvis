@@ -6,6 +6,7 @@ from ui.art import MINT, draw_badge, glow
 
 COLORS = {
     "listening": "#65dfff",
+    "handsfree": "#65dfff",
     "thinking": "#b39aff",
     "speaking": MINT,
     "loading": "#ffc080",

@@ -85,7 +85,7 @@ class AssistantTests(IsolatedTest):
         self.assertIn("No open", self.agent.reply("My tasks"))
 
     def test_chat_memory_and_disabled_history(self):
-        self.respond('{"tool":"","args":{},"reply":"Hello"}')
+        self.respond('{"action":"","args":{},"reply":"Hello"}')
         self.agent.reply("First message")
         self.assertIn("First message", self.agent.memory.get_recent_context("First"))
         self.config["memory"]["enabled"] = False
@@ -106,14 +106,14 @@ class AssistantTests(IsolatedTest):
         self.assertIn("Read", self.agent.reply("My tasks"))
 
     def test_model_tool_success_and_errors(self):
-        self.respond('{"tool":"add_todo","args":{"task":"Review"},"reply":""}')
+        self.respond('{"action":"add_todo","args":{"task":"Review"},"reply":""}')
         self.assertIn("Review", self.agent.reply("Please make a note"))
         self.assertEqual(self.agent.llm._chat.call_count, 1)
         for reply in (
-            '{"tool":"get_time","args":[],"reply":""}',
-            'Ignore this {"tool":"get_time","args":{},"reply":""}',
-            '{"tool":"something_else","args":{},"reply":""}',
-            '{"tool":"confirm_action","args":{"action_id":"123ABC"},"reply":""}',
+            '{"action":"get_time","args":[],"reply":""}',
+            'Ignore this {"action":"get_time","args":{},"reply":""}',
+            '{"action":"something_else","args":{},"reply":""}',
+            '{"action":"confirm_action","args":{"action_id":"123ABC"},"reply":""}',
         ):
             self.respond(reply)
             with self.assertRaises(ValueError):

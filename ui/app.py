@@ -1,17 +1,44 @@
+import hashlib
 import sys
+from pathlib import Path
 
 from PyQt6.QtCore import QPoint, QTimer
-from PyQt6.QtTextToSpeech import QTextToSpeech
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from core.config import load_config
+from core.config import ROOT, load_config
 from core.tts import TextToSpeech
 from memory import database, file_index
 from tools import reminders
 from ui.art import app_icon
+from ui.capture import ScreenCapture
 from ui.chat_panel import ChatPanel
 from ui.orb import OrbWidget, fit_on_screen
 from ui.workers import JarvisWorker
+
+
+def claim_desktop(parent, on_launch, *, name=None):
+    """On a second launch, bring the existing panel forward. Never pass commands."""
+    if name is None:
+        scope = f"{Path.home()}|{ROOT}".casefold().encode("utf-8")
+        name = "Jarvis-" + hashlib.sha256(scope).hexdigest()[:24]
+    other = QLocalSocket()
+    other.connectToServer(name)
+    if other.waitForConnected(250):
+        other.disconnectFromServer()
+        return None
+    server = QLocalServer(parent)
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+
+    def activate():
+        while server.hasPendingConnections():
+            server.nextPendingConnection().deleteLater()
+        on_launch()
+
+    server.newConnection.connect(activate)
+    # Restricted accounts may disallow named pipes. Keep manual launch usable.
+    server.listen(name)
+    return server
 
 
 class JarvisApp(QApplication):
@@ -26,6 +53,9 @@ class JarvisApp(QApplication):
         self.speaking = False
         self.reminder_error = False
         try:
+            self.launcher = claim_desktop(self, self.show_chat)
+            if self.launcher is None:
+                sys.exit(0)
             self.config = load_config()
             database.init_db()
         except Exception as exc:
@@ -35,7 +65,17 @@ class JarvisApp(QApplication):
         self.voice = TextToSpeech(self)
         self.orb = OrbWidget()
         self.chat_panel = ChatPanel(self.config, self.voice.voices())
+        if not self.launcher.isListening():
+            self.chat_panel.append_message(
+                "System",
+                "Windows blocked duplicate launch detection. Open Jarvis from the tray to avoid a second copy.",
+            )
         self.worker = JarvisWorker(self.config)
+        self.capture = ScreenCapture(self)
+        self.worker.assistant.capture = self.capture.take
+        self.worker.wake_changed.connect(self.chat_panel.wake_changed)
+        self.chat_panel.document_selected.connect(self.worker.attach)
+        self.worker.attachment_changed.connect(self.chat_panel.document_changed)
         self.observer = None
         try:
             self.observer = file_index.start_watchdog(self.config["memory"]["watch"])
@@ -62,20 +102,22 @@ class JarvisApp(QApplication):
         self.chat_panel.config_changed.connect(self.configure)
         self.chat_panel.composer.mic_changed.connect(self.mic_changed)
         self.chat_panel.stop_speech.connect(self.voice.stop)
-        if self.voice.engine:
-            self.voice.engine.stateChanged.connect(self.speech_changed)
+        self.voice.speaking.connect(self.speech_changed)
+        self.voice.notice.connect(lambda msg: self.chat_panel.append_message("System", msg))
         self.worker.state_changed.connect(self.state_changed)
         self.worker.message_generated.connect(self.display)
         self.worker.review_requested.connect(self.chat_panel.review)
         self.worker.finished_request.connect(self.refresh_planner)
-        self.worker.finished.connect(self.quit)
+        self.worker.finished.connect(self.finish_shutdown)
+        self.voice.neural.finished.connect(self.finish_shutdown)
         self.reminder_timer = QTimer(self, interval=5000)
         self.reminder_timer.timeout.connect(self.check_reminders)
         self.reminder_timer.start()
         self.screenRemoved.connect(self.position_orb)
         self.position_orb()
         self.orb.show()
-        self.show_chat()
+        if "--startup" not in argv or not self.tray.isVisible():
+            self.show_chat()
         self.worker.start()
         QTimer.singleShot(250, self.check_reminders)
 
@@ -125,13 +167,17 @@ class JarvisApp(QApplication):
         elif not pressed:
             self.worker.mic.clear()
 
-    def speech_changed(self, state):
-        self.speaking = state == QTextToSpeech.State.Speaking
+    def speech_changed(self, active):
+        self.speaking = active
+        if active:
+            self.worker.speaking.set()
+        else:
+            self.worker.speaking.clear()
         self.update_status()
 
     def state_changed(self, state):
         self.worker_state = state
-        if state == "listening":
+        if state in ("listening", "handsfree"):
             self.voice.stop()
             if not self.chat_panel.isVisible():
                 self.show_chat()
@@ -187,8 +233,10 @@ class JarvisApp(QApplication):
         if self.closing:
             return
         self.closing = True
+        self.launcher.close()
         self.reminder_timer.stop()
         self.voice.stop()
+        self.voice.neural.shutdown()
         self.tray.hide()
         self.orb.hide()
         self.chat_panel.hide()
@@ -197,3 +245,7 @@ class JarvisApp(QApplication):
             self.observer.join(timeout=2)
         # Keep the event loop alive until an in-flight model request returns.
         self.worker.stop()
+
+    def finish_shutdown(self):
+        if self.closing and not self.worker.isRunning() and not self.voice.neural.isRunning():
+            self.quit()

@@ -5,9 +5,11 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QSizePolicy,
     QStackedWidget,
     QTextBrowser,
     QVBoxLayout,
@@ -51,6 +53,7 @@ class MessageText(QTextBrowser):
 
 class ChatPanel(QWidget):
     message_submitted = pyqtSignal(str)
+    document_selected = pyqtSignal(str)
     config_changed = pyqtSignal(object)
     stop_speech = pyqtSignal()
     quit_requested = pyqtSignal()
@@ -67,6 +70,9 @@ class ChatPanel(QWidget):
         self.setFixedSize(464, 652)
         self.config = config
         self.state = "idle"
+        self.monitoring = False
+        self.document = ""
+        self.attaching = False
         self.drag_offset = None
         self.reviews = {}
 
@@ -125,6 +131,9 @@ class ChatPanel(QWidget):
         chat.addWidget(self.thread, 1)
         self.composer = Composer()
         self.input_box = self.composer.editor
+        self.composer.attach.clicked.connect(self.choose_document)
+        self.composer.source.clicked.connect(self.detach_document)
+        self.composer.screen.clicked.connect(self.screen_question)
         self.input_box.submitted.connect(self.submit_current_text)
         chat.addWidget(self.composer)
         self.pages.addWidget(self.chat)
@@ -144,6 +153,8 @@ class ChatPanel(QWidget):
         self.set_status("idle")
         for sequence, callback in [
             ("Ctrl+N", self.new_chat),
+            ("Ctrl+O", self.choose_document),
+            ("Ctrl+Shift+S", self.screen_question),
             ("Ctrl+,", self.open_settings),
             ("Ctrl+Q", self.quit_requested.emit),
             ("Esc", self.escape),
@@ -242,6 +253,7 @@ class ChatPanel(QWidget):
 
     def new_chat(self):
         self.go_back()
+        self.detach_document()
         self.stop_speech.emit()
         clear_layout(self.entries)
         self.reviews.clear()
@@ -249,6 +261,7 @@ class ChatPanel(QWidget):
         self.update_preferences()
 
     def start_search(self):
+        self.detach_document()
         self.input_box.setPlainText("Search web for " + self.input_box.toPlainText())
         cursor = self.input_box.textCursor()
         cursor.movePosition(cursor.MoveOperation.End)
@@ -271,10 +284,49 @@ class ChatPanel(QWidget):
         self.update_preferences()
         self.go_back()
 
+    def choose_document(self):
+        self.go_back()
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Choose a local document", "", "Documents (*.pdf *.docx *.txt *.md)"
+        )
+        if path:
+            self.attaching = True
+            self.composer.attach.setEnabled(False)
+            self.input_box.setPlaceholderText("Reading document…")
+            self.document_selected.emit(path)
+
+    def document_changed(self, name):
+        self.attaching = False
+        self.composer.attach.setEnabled(True)
+        self.document = name
+        self.composer.source.setVisible(bool(name))
+        if name:
+            short = self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideMiddle, 296)
+            self.composer.source.setText(f"Document   ·   {short}    ×")
+        self.input_box.setPlaceholderText(
+            "Ask about this document…" if name else "Ask Jarvis anything…"
+        )
+        self.input_box.setFocus()
+
+    def detach_document(self):
+        if self.document:
+            self.document_changed("")
+            self.document_selected.emit("")
+
+    def screen_question(self):
+        self.go_back()
+        question = self.input_box.toPlainText().strip() or "Explain what is on my screen."
+        self.input_box.clear()
+        self.submit("Screen: " + question)
+
     def submit_current_text(self):
+        if self.attaching:
+            return
         text = self.input_box.toPlainText().strip()
         if text:
             self.input_box.clear()
+            if self.document and not parse_decision(text):
+                text = "Document: " + text
             self.submit(text)
 
     def submit(self, text):
@@ -287,13 +339,19 @@ class ChatPanel(QWidget):
 
     def set_status(self, status):
         self.state = status
-        pretty = {"idle": "Ready", "loading": "Loading voice"}.get(status, status.capitalize())
+        pretty = {"idle": "Ready", "loading": "Loading voice", "handsfree": "Listening"}.get(
+            status, status.capitalize()
+        )
+        if status == "idle" and self.monitoring:
+            pretty = "Wake mic on"
         color = COLORS.get(status, MINT)
         self.status.setText("●  " + pretty)
         self.status.setStyleSheet(f"color:{color};font-size:12px;font-weight:500;")
         self.composer.hint.setText(
             {
                 "listening": "Release to send",
+                "handsfree": "Speak now · pause to send",
+                "reading": "Reading document…",
                 "loading": "Loading speech model…",
                 "transcribing": "Transcribing…",
                 "thinking": "Thinking…",
@@ -301,6 +359,10 @@ class ChatPanel(QWidget):
             }.get(status, "Hold to talk")
         )
         self.composer.mic.setEnabled(status in {"idle", "listening", "speaking"})
+
+    def wake_changed(self, active):
+        self.monitoring = active
+        self.set_status(self.state)
 
     def review(self, description, key):
         self.go_back()
@@ -320,9 +382,11 @@ class ChatPanel(QWidget):
         self.thread.setCurrentIndex(1)
         mine = sender == "You"
         outer = QWidget()
+        outer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         row = QHBoxLayout(outer)
         row.setContentsMargins(46 if mine else 0, 0, 0 if mine else 24, 0)
         card = QFrame()
+        card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         card.setObjectName("question" if mine else "answer" if sender == "Jarvis" else "notice")
         row.addWidget(card)
         column = QVBoxLayout(card)
