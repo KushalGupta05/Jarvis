@@ -1,116 +1,90 @@
-# Jarvis
+# Jarvis for Windows
 
-Jarvis is a floating Windows assistant that understands English and Hinglish. Talk to it, manage a to-do list, set reminders, or ask about a document or your screen. It runs the language, speech and search models on your PC.
+A desktop assistant for English and Hinglish. Ask a question by voice or text, set a reminder, look up a public source, or get help with the document or error in front of you.
+
+[Quick start](#quick-start) · [How to quit](#quitting-jarvis) · [User guide](docs/USAGE.md) · [Model benchmarks](docs/BENCHMARK.md) · [Changelog](CHANGELOG.md) · [Windows CI](https://github.com/KushalGupta05/Jarvis/actions/workflows/test.yml)
 
 <p align="center">
-  <img src="docs/jarvis.png" width="390" alt="Jarvis home panel with voice, document and screen controls">
+  <img src="docs/jarvis.png" width="42%" alt="Jarvis home panel with voice input, tasks, reminders and web search">
+  &nbsp;&nbsp;
+  <img src="docs/commands.png" width="42%" alt="Jarvis adds a task, lists it and schedules a Hinglish reminder for tomorrow at 9 AM">
 </p>
 
-## Start Jarvis
+Jarvis runs speech recognition and language models on your PC. Common commands such as `My tasks` work even when Ollama is offline. Web searches, weather and online destinations use an internet connection.
 
-**Already installed?** Double-click **run_jarvis.bat**. Click the floating waveform to reopen the panel. Right-click the tray icon to quit. For the terminal version, run **run_text.bat**.
+## Quick start
 
-**First install** needs Windows 10 or 11, 64-bit Python 3.11 or newer on PATH and [Ollama for Windows](https://ollama.com/download/windows). Start Ollama and run these commands in PowerShell from the project folder.
+Use **Windows 10 or 11** with **64-bit Python 3.11+** on your PATH. Install [Ollama for Windows](https://ollama.com/download/windows) for AI features. Run the commands below in PowerShell. If you already have the repository, open its folder and start with `.\setup.bat`.
 
 ```powershell
+git clone https://github.com/KushalGupta05/Jarvis.git
+Set-Location Jarvis
 .\setup.bat
 ollama pull qwen3:4b-instruct
 ollama pull qwen3.5:4b
 .\run_jarvis.bat
 ```
 
-Setup creates a virtual environment and downloads the wake detector, two voices and MiniLM. The first dictation also downloads Whisper small if needed. Allow microphone access for desktop apps in Windows. For a smaller installation without speech input and neural speech, run `.\setup.bat --light`. The task list, reminders and system status work without Ollama.
+Setup creates a virtual environment and downloads the wake detector, voices and MiniLM. The first dictation may download Whisper. For a smaller installation without dictation or neural speech, use `.\setup.bat --light` instead of the full setup.
 
-For an existing installation, rerun setup, pull both models and check **Settings → Ollama model**. Your saved configuration overrides new defaults. Jarvis connects to `127.0.0.1:11434`. Use `ollama list` to check the exact tags. The first request or a switch between models may take longer.
+Type `System status` to test local commands. Then try `Open Chrome and search YouTube for guitar lessons` or attach a text-based PDF with **Ctrl+O** and ask a question.
 
-The header checks the local service at launch, after requests and every 20 seconds. **Ollama online** means the service responded. When it is offline, the next model request tries to start the installed Windows `ollama.exe serve` on loopback with cloud features disabled and retries once. This applies to chat, screen questions and documents. The service can remain available after Jarvis exits. If Ollama is installed outside the usual Windows folders, start it manually. Jarvis never downloads missing Ollama models on its own.
+## Quitting Jarvis
 
-## Try these commands
-
-| Try typing or saying | What Jarvis does |
+| Goal | How |
 | --- | --- |
-| `System status` | Reports CPU, memory, disk and battery usage |
-| `Add task prepare slides` · `My tasks` · `Complete task 1` | Keeps a local task list |
-| `Remind me to stretch in 20 minutes` | Schedules a reminder using local time |
-| `Kal subah 9 baje meeting yaad dilana` | Schedules a meeting reminder for tomorrow at 9 AM |
-| `Mere reminders dikhao` · `Delete reminder 1` | Lists reminders or removes the selected reminder |
-| `Chrome kholo` · `Agla gaana chalao` | Opens Chrome or skips a track immediately |
-| `Open Chrome and search YouTube` | Opens YouTube directly in Chrome |
-| `Open Chrome and search YouTube for guitar lessons` | Opens the YouTube results page in one step |
-| `Chrome kholo aur YouTube pe Arijit Singh search karo` | Opens the requested search in Chrome |
-| `Open Chrome and search for YouTube` | Shows Google results for YouTube in Chrome |
-| `Add task revise phir my tasks` | Adds the task, then shows the updated list |
-| `Search web for Python tutorials` | Sends a search query online and reads back results |
-| `Create a Word document listing REST API courses` | Collects public course links and writes a new Word file under `outputs/` |
-| `Screen: What does this error mean?` | Analyzes one image of the primary screen locally without a confirmation prompt |
-| `Analyze whats going on in my screen` | Recognizes a screen question without needing the prefix |
-| `Take a screenshot` | Saves a PNG under `screenshots/` |
-| `Help` | Lists command examples |
+| Open the desktop app | Double-click `run_jarvis.bat`. Click the floating waveform to reopen a hidden panel. |
+| Hide the panel | Click **×**. Reminders and any enabled wake listening continue in the background. |
+| Quit Jarvis | Focus the panel and press **Ctrl+Q**, or right-click the Jarvis tray icon near the Windows clock and select **Quit Jarvis**. |
+| Disable automatic startup | Open **Settings** with **Ctrl+,**, clear **Start in the tray when I sign in to Windows**, then select **Save settings**. |
+| Use the terminal | Run `.\run_text.bat`. Type `exit` or `quit` to close the console session. |
 
-Keep Jarvis running for timely reminder notifications. Overdue reminders appear on the next launch. The console checks between prompts. In Settings, **Start in the tray when I sign in to Windows** controls the current account's startup entry. At sign-in the waveform appears and the chat panel stays closed when the tray is available. A second launch normally opens the existing panel.
+Quitting stops reminder checks until the next launch. An in-progress model call may take a moment to finish. Ollama runs separately and may stay active after Jarvis exits.
 
-### Speak and listen
+## What you can do
 
-- Hold the microphone button or **Win+J**, then release to send. Manual recording stops at 60 seconds. If Windows intercepts the shortcut, choose **Ctrl+Space** or **Off**.
-- For hands-free use, enable **Settings → Listen for “Hey Jarvis”** and save. This is off by default. When you see **Wake mic on**, say “Hey Jarvis”, pause until **Listening** appears, then speak. A brief silence sends the command. Jarvis stops after five seconds without speech or 20 seconds total. Detection pauses during replies and requests. Check transcribed names and times before relying on them.
-- The speaker button toggles spoken replies. **Piper · Auto** uses Rohan for Devanagari text and Ryan for Latin text, including Romanized Hindi. Select a fixed voice or a Windows voice in Settings. Press **Esc** to stop playback.
-- Use the small speaker beside any Jarvis response to read just that reply. Speech skips Markdown markers, divider lines, URLs and fenced code. Table rows include their column labels. Copy preserves the original Markdown.
-
-### Ask about a document or the screen
-
-- **Ctrl+O** or the paperclip opens a local PDF, DOCX, TXT or Markdown file. While the filename is visible, typed and spoken questions go to the document reader. Click the filename to detach. In the console, use `/attach "C:\Notes\report.pdf"`, then `Document: When is the deadline?` and `/detach`.
-- The reader extracts text and Word tables, selects up to six excerpts and lists their labels. Summaries sample long documents. Check the cited passages for important details. Use text-based PDFs up to 250 pages or run OCR first. Limits are 20 MB and 250,000 extracted characters.
-- Hide sensitive windows before asking “What's going on in my screen?” or “Meri screen pe kya chal raha hai?” You can also click the monitor or press **Ctrl+Shift+S**. Each screen question, typed or spoken, starts analysis without a confirmation prompt. Jarvis checks the local vision model, hides its panel and waveform, takes one primary-screen snapshot, and asks Qwen3.5 for an explanation. It skips capture if the model check fails. Install the model with `ollama pull qwen3.5:4b`.
-- Ask “Search the web for Java release dates” while reading a file. The globe button keeps the document attached. Questions about current facts and the value of recognized training certificates can also look up public sources automatically. Use “document only” for local reading. The footer lists document excerpts and links to the web sources returned. Copy preserves full URLs.
-- Jarvis uses the PC clock for date comparisons. A past course end date does not establish expiry. Public program information cannot authenticate an individual certificate. Automatic credential lookups use known public program names and issuer domains. For an unfamiliar subject, include a public topic after “Search web for”. Search providers receive the query, so keep personal details out of it.
-- Both readers answer in a separate mode with no action tools. Their inputs and answers stay out of saved chat history. The screen reader keeps the image in memory only. Answers remain visible until you clear the chat or exit.
-
-### How actions run
-
-Word exports use Word paragraphs, lists, headings, hyperlinks and tables. Jarvis reopens each generated package before saving it. A course list uses live search titles and excerpts, which can include catalogs. Check availability and costs with the providers. The text writer rejects unsupported formats such as PDF and PowerPoint.
-
-Typed and spoken commands run immediately. A plan can contain two to five steps joined by `then` or `phir`. A reported error stops later steps. Earlier changes remain. Speech recognition mistakes can trigger an unintended action, especially with hands-free listening enabled.
-
-An explicit Chrome request uses Chrome. Standalone YouTube and Google shortcuts use the default browser. Searches and live questions contact external services. Jarvis keeps the screen and attached document out of the action router.
-
-Jarvis accepts these instructions directly from you. The model cannot supply the code, replacement text, keystrokes or deletion targets for them.
-
-| Example | What happens |
+| Try this | What happens |
 | --- | --- |
-| `Run Python: print(42)` · `Run PowerShell: Get-Date` | Executes the supplied code with your Windows permissions |
-| `Type text hello` · `Press key ctrl+s` | Sends input to the active window |
-| `Delete file "C:\Notes\old.txt"` · `Delete folder "C:\Notes\old"` | Requests removal through the Windows Recycle Bin |
-| `Overwrite file "C:\Notes\draft.txt" with hello` | Replaces the file contents immediately |
-| `Clear saved memory` | Erases conversations and preferences |
+| `Add task review the API tests then my tasks` | Runs two steps in order and shows the updated task list. |
+| `Kal subah 9 baje project demo yaad dilana` | Schedules a reminder for tomorrow at 9 AM, using local time. |
+| `Chrome kholo aur YouTube pe Arijit Singh search karo` | Opens the requested YouTube results in Chrome with one launch. |
+| `Screen: What does this error mean?` | Uses Qwen3.5 to interpret one temporary snapshot of the primary display. |
+| `Search web for Java release dates` | Looks up public sources and keeps any attached document open. |
+| `Create a Word document listing REST API courses` | Saves a validated `.docx` with live search links under `outputs/`. |
 
-Only run code you trust. Commands can change files and use the internet. Closing an app can discard unsaved work. Creating a new file fails if the path already exists.
+Hold **Win+J** or the microphone button and release to send. Enable **Listen for “Hey Jarvis”** in Settings for hands-free use. The speaker button controls spoken replies. Press **Esc** to stop playback.
 
-| Shortcut | Action |
+Attach a PDF, DOCX, TXT or Markdown file. Ask for a summary or a specific detail, then check the excerpt references. Include `document only` to keep the question local. Click the filename to detach before sending desktop commands.
+
+> [!IMPORTANT]
+> Typed and spoken actions run immediately. Explicit Python and PowerShell commands run with your Windows permissions. Only run trusted code and check what is visible before requesting screen analysis. See [actions and privacy](docs/USAGE.md#actions-and-privacy) for details.
+
+## How it works
+
+The [desktop worker](ui/workers.py) transcribes speech or accepts text, then sends both through the [same assistant](core/assistant.py). Python handles common commands directly. For other requests, Ollama can propose a structured tool call. The [router](tools/__init__.py) checks the tool name and arguments before execution. Document and screen answers use a separate read-only path.
+
+| Component | Implementation |
 | --- | --- |
-| Enter / Shift+Enter | Send / insert a line break |
-| Ctrl+, | Open settings |
-| Ctrl+N | Clear the visible conversation and detach the document |
-| Esc | Stop speech, go back or hide the panel |
-| Ctrl+Q | Quit Jarvis |
+| Desktop and voice | PyQt6, faster-whisper, openWakeWord, Piper and Windows speech |
+| Chat and vision | Local Ollama service, Qwen3 4B Instruct for text and Qwen3.5 4B for images |
+| Memory and retrieval | SQLite, MiniLM via ONNX Runtime, keyword fallback |
+| Documents and research | pypdf, python-docx, DDGS, Requests and Beautiful Soup |
 
-## Local data and model selection
+### Why two models
 
-- Qwen3 4B Instruct handles ordinary chat, actions and document questions. Qwen3.5 4B handles images and serves as a fallback for chat on Ollama response errors. See the [hardware comparison](docs/BENCHMARK.md) and [recorded responses](docs/benchmark.json).
-- `config.yaml` contains personal settings. See [config.example.yaml](config.example.yaml) for defaults and optional folder tracking under `memory.watch`.
-- `data/jarvis.db` holds tasks, reminders, preferences and remembered chats. **Remember conversations and preferences** controls saving and recall. **Find related conversations and passages** enables local MiniLM matching across up to 250 recent turns and attached documents. Keyword matching is available when the model is missing.
-- **Clear saved memory** immediately removes conversations and preferences. It keeps reminders and tasks. Earlier Chroma archives stay on disk outside active recall. To include an old archive in clearing, install `requirements-memory.txt` first.
-- Audio stays in memory. Transcribed chat follows the same memory setting as typed chat. Web searches, weather, media links and other online tools contact external services. Use local Ollama models only.
-- Model weights are excluded from Git. Setup verifies downloaded assets against SHA-256 hashes. Review the [openWakeWord pretrained model terms](https://github.com/dscripka/openWakeWord#license) for the noncommercial wake detector and the [Piper voice model cards](https://huggingface.co/rhasspy/piper-voices/tree/main) before redistribution.
+On a Ryzen 7 7840HS laptop with 16 GB RAM and an RTX 3050 with 6 GB VRAM, Qwen3 4B Instruct matched **36 of 40** expected responses with a **0.578 s** median warm response time. Qwen3.5 4B matched **32 of 40** with a **0.637 s** median and supports images.
+
+The [recorded comparison](docs/BENCHMARK.md) used 20 short prompts twice per model and an earlier tool set. The scores apply to those responses only. End-to-end actions, document accuracy and screen reading need separate tests.
 
 ## Development
 
+Run these checks after setup. [GitHub Actions](.github/workflows/test.yml) runs them on Windows with Python 3.11 and 3.14.
+
 ```powershell
-.\venv\Scripts\python.exe -m unittest discover -s tests -v
 .\venv\Scripts\python.exe -m pip install ruff==0.17.8
 .\venv\Scripts\ruff.exe check .
 .\venv\Scripts\ruff.exe format --check .
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Tests run Qt offscreen using temporary databases and simulated model replies. Run `.\venv\Scripts\python.exe main.py` to see startup errors. For a local model check, run `.\venv\Scripts\python.exe test_llm.py`. To verify the hotkey without recording audio, run `.\venv\Scripts\python.exe test_keys.py`.
-
-For an end-to-end Windows vision check with the actual local model, run `.\venv\Scripts\python.exe check_vision.py`. This opens a temporary Jarvis session and a generated window with a random build number. The test clicks the monitor button, verifies a single capture without a prompt, restricts Windows capture to the generated window and checks the model's answer for the number and failure. Use a recent Pillow with the Windows `window` parameter.
+See the [user guide](docs/USAGE.md) for configuration, voice controls, data storage and troubleshooting. [Recent changes](CHANGELOG.md) link to the implementation commits.
