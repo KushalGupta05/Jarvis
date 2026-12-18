@@ -5,8 +5,6 @@ user:
 llm:
   model: qwen3:4b-instruct
   fallback_model: qwen3.5:4b
-actions:
-  confirm_shortcuts: false  # Direct commands for installed apps, searches and media.
 tts:
   enabled: false
   voice: "piper:auto"  # English or Hindi by script. Empty uses the Windows default.

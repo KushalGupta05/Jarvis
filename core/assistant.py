@@ -1,17 +1,17 @@
 """Shared text, voice and command routing for the desktop and console."""
 
 import re
+from datetime import date
 
-from core import commands, vision
+from core import commands, research, vision
 from core.documents import Document
 from core.llm import LLMBrain
 from core.ollama_service import LocalModelError
-from core.plans import request_plan
+from core.plans import run_plan
 from core.shortcuts import match_shortcut
 from memory import injector
 from memory.conversation import ConversationMemory
 from tools import ToolRouter, pc_control, reminders
-from tools.pending_actions import parse_decision
 
 LOCAL = {
     "system status": pc_control.get_system_status,
@@ -26,10 +26,11 @@ LOCAL = {
     "help": lambda: (
         "Try System status, Add task buy coffee, My tasks, Complete task 1, "
         "Remind me to stretch in 20 minutes, Kal subah 9 baje meeting yaad dilana, "
-        "My reminders, or Pending actions.\n\n"
+        "My reminders, or Take a screenshot.\n\n"
         "Try 'Open Chrome and search YouTube for guitar lessons'. "
         "Connect up to five commands with 'then' or 'phir'. Use 'Screen: What is this error?' "
-        "to analyze your screen immediately. Use the paperclip or /attach in the console for documents."
+        "to analyze your screen immediately. Use the paperclip or /attach in the console for documents. "
+        "Try ‘Search web for’ followed by a public topic, even with a document attached."
     ),
 }
 
@@ -61,14 +62,12 @@ class Assistant:
         if not text:
             raise ValueError("Enter a message.")
         command = text.casefold().rstrip("?.!")
-        if decision := parse_decision(text):
-            if not typed:
-                return "Please use the buttons or type the action ID to review this request."
-            return self.router.pending.resolve(*decision)
+        if re.fullmatch(
+            r"(?:confirm|approve|proceed with|cancel|abort) action [0-9a-f]{6}", command
+        ):
+            return "That old action ID is inactive."
         if command in {"pending actions", "list pending actions", "what is pending"}:
-            return self.router.pending.list()
-        if command == "clear memory":
-            return self.router.route("clear_memory", {})
+            return "There are no pending actions."
         if question := vision.question_for_screen(text):
             return vision.analyze(self.llm, question, self.capture)
         if command.startswith("document:"):
@@ -79,21 +78,15 @@ class Assistant:
                 self.llm,
                 self.config["memory"]["semantic"],
             )
-        if shortcut := match_shortcut(text):
-            if self.config["actions"]["confirm_shortcuts"]:
-                return self.router.pending.request(shortcut.summary, shortcut.run)
-            return shortcut.run()
+        if not research.LOCAL_ONLY.search(text) and (shortcut := match_shortcut(text)):
+            return shortcut()
         if parts := commands.steps(text):
-
-            def execute(part):
-                if action := match_shortcut(part):
-                    return action.run()
-                return self._single(part)
-
-            return request_plan(self.router.pending, parts, execute)
+            return run_plan(parts, lambda part: self.reply(part, typed=typed))
         return self._single(text)
 
     def _single(self, text):
+        if direct := commands.literal_action(text):
+            return self.router.route(*direct)
         normalized = commands.normalize(text)
         command = commands.ALIASES.get(normalized.casefold(), normalized.casefold())
         if name := commands.app_to_open(normalized):
@@ -102,6 +95,14 @@ class Assistant:
             return self.router.route("take_screenshot", {})
         if command in LOCAL:
             return LOCAL[command]()
+        if command in {
+            "date",
+            "today's date",
+            "what is today's date",
+            "what is the date today",
+            "what year is it",
+        }:
+            return f"Today is {date.today():%A, %d %B %Y}."
         if match := re.fullmatch(
             r"(?:add (?:todo|task)|task add karo|task jodo)\s+(.+)",
             normalized,
@@ -114,12 +115,14 @@ class Assistant:
             return self.router.route("delete_reminder", {"reminder_id": match[1]})
         if reminder := commands.reminder(text):
             return reminders.set_reminder(*reminder)
+        offline = research.LOCAL_ONLY.search(text)
+        if not offline and (research.WEB.search(text) or research.CURRENT.search(text)):
+            return research.answer(text, self.llm, text)
         remember = self.config["memory"]["enabled"]
         context = injector.build_memory_context(self.memory, text) if remember else ""
+        model_tools = {} if offline else self.router.tools
         try:
-            answer = self.llm.generate_response(
-                text, self.router.tools, context, self.config["user"]
-            )
+            answer = self.llm.generate_response(text, model_tools, context, self.config["user"])
         except LocalModelError as exc:
             return f"Could not run the local model. {exc}"
         except ConnectionError:
@@ -136,6 +139,8 @@ class Assistant:
 
         if isinstance(answer, tuple):
             name, args = answer
+            if name not in model_tools:
+                raise ValueError("Unknown model action. No action taken.")
             if not remember and name == "update_preference":
                 return "Memory is off. Enable it in Settings to save preferences."
             return self.router.route(name, args)

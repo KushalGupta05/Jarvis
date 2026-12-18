@@ -44,7 +44,6 @@ def main():
         handle = int(fixture.winId())
         grab = ImageGrab.grab
         states = QSignalSpy(worker.state_changed)
-        requests = QSignalSpy(worker.review_requested)
         messages = QSignalSpy(worker.message_generated)
         finished = QSignalSpy(worker.finished_request)
 
@@ -63,9 +62,6 @@ def main():
                 if not finished:
                     finished.wait(200000)
                 QTest.qWait(150)
-                print("Review prompts", len(requests))
-                if requests or panel.reviews or worker.assistant.router.pending.actions:
-                    raise RuntimeError("A screen question unexpectedly asked for approval.")
                 print("Worker states", [item[0] for item in states])
                 print("Expected build", number, "captures", capture.call_count)
                 print("Model reply", ascii(list(messages)))

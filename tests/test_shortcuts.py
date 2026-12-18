@@ -5,7 +5,6 @@ from unittest.mock import patch
 
 from core.shortcuts import match_shortcut
 from tests.test_assistant import IsolatedTest
-from tools.pending_actions import Approval
 
 
 class ShortcutTests(IsolatedTest):
@@ -36,7 +35,6 @@ class ShortcutTests(IsolatedTest):
                     self.launch.assert_called_once_with(
                         [str(self.exe), "https://www.youtube.com/"], shell=False
                     )
-        self.assertFalse(self.router.pending.actions)
         self.browser.assert_not_called()
         self.agent.llm._chat.assert_not_called()
 
@@ -91,34 +89,25 @@ class ShortcutTests(IsolatedTest):
         with patch("tools.web.web_search", return_value="Results") as search:
             self.assertEqual(self.agent.reply("Search web for local music", typed=False), "Results")
             search.assert_called_once_with("local music")
-        self.assertFalse(self.router.pending.actions)
 
-    def test_strict_mode_requires_only_one_approval(self):
-        self.config["actions"]["confirm_shortcuts"] = True
-        action = self.agent.reply("Chrome kholo phir YouTube kholo", typed=False)
-        self.assertIsInstance(action, Approval)
-        self.assertIn("YouTube in Chrome", action.description)
-        phrase = f"confirm action {action.action_id}"
-        self.agent.reply(phrase, typed=False)
-        self.launch.assert_not_called()
-        self.assertEqual(self.agent.reply(phrase), "Opened YouTube.")
-        self.agent.reply(phrase)
+    def test_old_setting_cannot_reintroduce_prompts(self):
+        self.config["actions"] = {"confirm_shortcuts": True}
+        self.assertEqual(
+            self.agent.reply("Chrome kholo phir YouTube kholo", typed=False), "Opened YouTube."
+        )
         self.launch.assert_called_once()
 
-    def test_mixed_plan_preserves_screen_review(self):
-        plan = self.agent.reply("Open Chrome then take a screenshot")
-        self.assertIsInstance(plan, Approval)
-        self.launch.assert_not_called()
-        screen = self.agent.reply("confirm action " + plan.action_id)
+    def test_mixed_sequence_runs_both_steps(self):
+        with patch.dict(self.router.tools, {"take_screenshot": lambda: "Screenshot saved."}):
+            result = self.agent.reply("Open Chrome then take a screenshot")
         self.launch.assert_called_once()
-        self.assertIn("Take screenshot", screen.description)
-        self.assertIsInstance(screen, Approval)
+        self.assertEqual(result, "1. Opened Chrome.\n2. Screenshot saved.")
 
-    def test_model_app_requests_still_require_review(self):
+    def test_model_app_requests_launch_directly(self):
         self.respond('{"action":"open_app","args":{"name":"chrome"},"reply":""}')
-        result = self.agent.reply("Could you do what you did earlier?")
-        self.assertIsInstance(result, Approval)
-        self.launch.assert_not_called()
+        result = self.agent.reply("Could you open Chrome for me?")
+        self.assertIn("Opened", result)
+        self.launch.assert_called_once_with([str(self.exe)], shell=False)
 
     def test_no_automatic_execution_of_ambiguous_requests(self):
         for phrase in (

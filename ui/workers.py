@@ -9,13 +9,11 @@ from core.assistant import Assistant
 from core.input_handler import hotkey_down, record_audio
 from core.stt import SpeechToText
 from core.wake import WakeListener, command_audio
-from tools.pending_actions import Approval
 
 
 class JarvisWorker(QThread):
     state_changed = pyqtSignal(str)
     message_generated = pyqtSignal(str, str)
-    review_requested = pyqtSignal(str, str)
     finished_request = pyqtSignal()
     attachment_changed = pyqtSignal(str)
     wake_changed = pyqtSignal(bool)
@@ -115,10 +113,7 @@ class JarvisWorker(QThread):
                             value = "Document: " + value
                     self.state_changed.emit("thinking")
                     reply = self.assistant.reply(value, typed=kind == "text")
-                    if isinstance(reply, Approval):
-                        self.review_requested.emit(reply.description, reply.action_id)
-                    else:
-                        self.message_generated.emit("Jarvis", str(reply))
+                    self.message_generated.emit("Jarvis", str(reply))
                 except Exception as exc:
                     if kind == "document":
                         self.attachment_changed.emit("")

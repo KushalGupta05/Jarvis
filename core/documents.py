@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from zipfile import ZipFile
 
+from core import research
 from memory import embeddings
 
 EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
@@ -91,6 +92,27 @@ class Document:
     def answer(self, question, brain, semantic=True):
         parts = self.passages(question, semantic)
         context = "\n\n".join(f"[{label}] {body}" for label, body in parts)
-        answer = brain.read_only(question, context=context)
+        search = research.document_query(question, context)
+        assessment = research.course_assessment(question, context)
+        if (facts := research.calendar_facts(context)) and re.search(
+            r"\b(?:date[s]?|year|when|today|time|future|past|expired?|expiry|duration|month)\b",
+            question,
+            re.I,
+        ):
+            context = f"Calendar check based on the local clock: {facts}\n\n{context}"
         sources = ", ".join(label for label, _ in parts)
-        return f"{answer}\n\n{self.name} · Excerpts used\n{sources}"
+        footer = f"\n\n{self.name} · Excerpts used\n{sources}"
+        if search is not None:
+            query, domain = search
+            return research.answer(
+                question,
+                brain,
+                query,
+                domain=domain,
+                context=context,
+                footer=footer,
+                assessment=assessment,
+            )
+        if assessment:
+            return assessment + footer
+        return brain.read_only(question, context=context) + footer

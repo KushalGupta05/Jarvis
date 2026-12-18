@@ -9,7 +9,7 @@ from uuid import uuid4
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
-from PyQt6.QtCore import QObject, Qt
+from PyQt6.QtCore import QObject, Qt, QUrl
 from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtTest import QSignalSpy, QTest
 from PyQt6.QtWidgets import QApplication, QPushButton
@@ -73,6 +73,17 @@ class PanelTests(unittest.TestCase):
         self.assertTrue(len(connected) or connected.wait(2000))
         self.assertTrue(self.panel.isVisible())
 
+    def test_search_while_reading_keeps_attachment(self):
+        submitted = QSignalSpy(self.panel.message_submitted)
+        detached = QSignalSpy(self.panel.document_selected)
+        self.panel.document_changed("exam.txt")
+        self.panel.input_box.setPlainText("Java release schedule")
+        self.panel.quick["globe"].click()
+        self.panel.submit_current_text()
+        self.assertEqual(submitted[0][0], "Document: Search web for Java release schedule")
+        self.assertEqual(len(detached), 0)
+        self.assertEqual(self.panel.document, "exam.txt")
+
     def test_web_prefill_and_escaped_output(self):
         self.panel.quick["globe"].click()
         self.assertEqual(self.panel.input_box.toPlainText(), "Search web for ")
@@ -82,6 +93,19 @@ class PanelTests(unittest.TestCase):
         message = self.panel.findChild(MessageText)
         self.assertEqual(message.toPlainText(), text)
         self.assertGreater(message.height(), 40)
+
+    def test_web_references_show_destinations_and_open_only_on_click(self):
+        url = "https://example.com/path?q=one&b=2"
+        text = f"Summary [Web 1]\n\nWeb sources\n[Web 1] Research <b>title</b>\n{url}"
+        with patch("ui.chat_panel.QDesktopServices.openUrl") as open_url:
+            message = MessageText(text, answer=True)
+            self.assertIn("example.com", message.toPlainText())
+            self.assertIn("<b>title</b>", message.toPlainText())
+            self.assertIn("href=", message.toHtml())
+            message.anchorClicked.emit(QUrl("file:///C:/private.txt"))
+            open_url.assert_not_called()
+            message.anchorClicked.emit(QUrl(url))
+            open_url.assert_called_once_with(QUrl(url))
 
     def test_screen_capture_temporarily_hides_panel_and_orb(self):
         host = QObject()
@@ -141,24 +165,22 @@ class PanelTests(unittest.TestCase):
         self.panel.settings.apply.click()
         save.assert_not_called()
         self.panel.settings.model.setText("my-model")
-        self.assertFalse(self.panel.settings.confirm_shortcuts.isChecked())
-        self.panel.settings.confirm_shortcuts.setChecked(True)
         self.panel.settings.apply.click()
-        self.assertTrue(self.panel.config["actions"]["confirm_shortcuts"])
+        self.assertNotIn("actions", self.panel.config)
         self.assertEqual(self.panel.config["llm"]["model"], "my-model")
         self.assertIs(self.panel.pages.currentWidget(), self.panel.chat)
         save.assert_called_once()
 
-    def test_review_controls_only_emit_once(self):
-        spy = QSignalSpy(self.panel.message_submitted)
-        self.panel.review("Test action", "ABC234")
-        approve = self.panel.reviews["ABC234"].findChildren(QPushButton)[1]
-        approve.click()
-        approve.click()
-        self.assertEqual(len(spy), 1)
-        self.assertEqual(spy[0][0], "Confirm action ABC234")
+    def test_reminder_removal_refreshes_without_leaving_planner(self):
+        reminders.set_reminder("Meeting", "in 20 minutes")
+        self.panel.quick["bell"].click()
+        page = self.panel.reminders
+        page.items.itemAt(0).widget().findChild(QPushButton).click()
+        self.assertIs(self.panel.pages.currentWidget(), page)
+        self.assertFalse(reminders.active_reminders())
+        self.assertEqual(page.items.count(), 0)
 
-    def test_answer_formatting_replay_and_literal_review(self):
+    def test_answer_formatting_replay_and_literal_input(self):
         source = "## Plan\n\nOpen **YouTube**."
         replay = QSignalSpy(self.panel.read_requested)
         self.panel.append_message("Jarvis", source)
@@ -173,25 +195,22 @@ class PanelTests(unittest.TestCase):
         )
         read.click()
         self.assertEqual(replay[0][0], source)
-        self.panel.review(source, "ABC234")
+        self.panel.append_message("You", source)
         self.assertTrue(
             any(
                 msg.toPlainText().startswith(source) for msg in self.panel.findChildren(MessageText)
             )
         )
 
-    def test_compact_panel_shows_latest_review_after_wrapping(self):
+    def test_compact_panel_shows_latest_result_after_wrapping(self):
         self.panel.setFixedSize(464, 542)
         self.panel.append_message("Jarvis", "A long response. " * 120)
-        self.panel.review("Review this action", "ABC234")
+        self.panel.append_message("Jarvis", "Task added.")
         for _ in range(5):
             self.app.processEvents()
         bar = self.panel.scroll.verticalScrollBar()
         self.assertGreater(bar.maximum(), 0)
         self.assertEqual(bar.value(), bar.maximum())
-        row = self.panel.reviews["ABC234"]
-        self.panel.submit("cancel action abc234")
-        self.assertFalse(row.isEnabled())
 
     def test_worker_handles_offline_command_then_stops(self):
         worker = JarvisWorker(self.config)

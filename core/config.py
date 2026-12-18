@@ -20,6 +20,10 @@ def load_config(path=CONFIG):
         custom = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if not isinstance(custom, dict):
             raise ValueError("Expected configuration sections.")
+        if isinstance(custom.get("actions"), dict):
+            custom["actions"].pop("confirm_shortcuts", None)
+            if not custom["actions"]:
+                del custom["actions"]
         for section, values in custom.items():
             if section not in config:
                 config[section] = values

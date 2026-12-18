@@ -1,4 +1,3 @@
-import json
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -14,7 +13,6 @@ from core.llm import LLMBrain
 from memory import database
 from tests.test_assistant import IsolatedTest
 from tools import reminders
-from tools.pending_actions import Approval
 
 
 class CommandTests(IsolatedTest):
@@ -45,91 +43,70 @@ class CommandTests(IsolatedTest):
             self.agent.reply("kal 7 baje call yaad dilana")
         self.assertFalse(reminders.active_reminders())
 
-    def test_offline_shortcuts_and_approval(self):
-        self.config["actions"]["confirm_shortcuts"] = True
-        action = self.agent.reply("Chrome kholo")
-        self.assertIsInstance(action, Approval)
-        self.assertIn("Chrome", action.description)
+    def test_offline_shortcuts(self):
+        with (
+            patch("tools.pc_control.installed_app", return_value=self.folder / "chrome.exe"),
+            patch("tools.pc_control.launch_installed") as launch,
+        ):
+            self.assertEqual(self.agent.reply("Chrome kholo"), "Opened Chrome.")
+            launch.assert_called_once()
         self.agent.reply("Task add karo Fill form")
         self.assertIn("Fill form", self.agent.reply("mere tasks dikhao"))
         self.agent.llm._chat.assert_not_called()
 
-    def test_next_song_shortcut_requests_review(self):
-        self.config["actions"]["confirm_shortcuts"] = True
-        for phrase in ("Agla gaana chalao", "अगला गाना चलाओ"):
-            result = self.agent.reply(phrase, typed=False)
-            self.assertIsInstance(result, Approval)
-            self.assertEqual(result.description, "Next track")
+    def test_next_song_shortcut_runs_immediately(self):
+        with patch("tools.pc_control.next_track", return_value="Skipped.") as skip:
+            for phrase in ("Agla gaana chalao", "अगला गाना चलाओ"):
+                self.assertEqual(self.agent.reply(phrase, typed=False), "Skipped.")
+            self.assertEqual(skip.call_count, 2)
         self.agent.llm._chat.assert_not_called()
 
     def test_quotes_keep_task_content_together(self):
         self.assertEqual(commands.steps('Add task "Review then submit"'), [])
         self.assertEqual(commands.steps("Run Python print('hi'); print(42)"), [])
 
-    def test_plan_review_before_any_effect(self):
-        plan = self.agent.reply("Add task revise then my tasks")
-        self.assertIsInstance(plan, Approval)
-        self.assertFalse(reminders.open_todos())
-        output = self.agent.reply("confirm action " + plan.action_id)
+    def test_plan_begins_immediately_and_runs_in_order(self):
+        output = self.agent.reply("Add task revise then my tasks")
         self.assertIn("2. #1 - revise", output)
         self.assertEqual(len(reminders.open_todos()), 1)
 
-    def test_plan_cannot_bypass_voice_approval(self):
-        plan = self.agent.reply("Add task read phir screenshot lo phir Add task ship", typed=False)
-        self.agent.reply("confirm action " + plan.action_id, typed=False)
-        self.assertFalse(reminders.open_todos())
-        second = self.agent.reply("confirm action " + plan.action_id)
-        self.assertIn("Step 2 of 3", second.description)
-        self.agent.reply("cancel action " + second.action_id)
-        self.assertEqual([item["task"] for item in reminders.open_todos()], ["read"])
+    def test_voice_plan_completes_every_step_once(self):
+        capture = MagicMock(return_value="Screenshot saved.")
+        with patch.dict(self.router.tools, {"take_screenshot": capture}):
+            output = self.agent.reply(
+                "Add task read phir screenshot lo phir Add task ship", typed=False
+            )
+        capture.assert_called_once_with()
+        self.assertIn("2. Screenshot saved.", output)
+        self.assertEqual([item["task"] for item in reminders.open_todos()], ["read", "ship"])
 
-    def test_plan_keeps_second_confirmation_for_directory(self):
-        folder = self.folder / "target"
-        folder.mkdir()
-        self.respond(
-            json.dumps({"action": "delete_file", "args": {"path": str(folder)}, "reply": ""})
-        )
-        current = self.agent.reply("Remove the folder then Add task done")
-        for _ in range(2):
-            current = self.agent.reply(f"Confirm action {current.action_id}")
-        self.assertIn("Final check", current.description)
-        self.agent.reply(f"Cancel action {current.action_id}")
-        self.assertTrue(folder.is_dir())
+    def test_plan_rejects_oversize_before_first_step(self):
+        with self.assertRaises(ValueError):
+            self.agent.reply(" then ".join(["Add task test"] * 6))
         self.assertFalse(reminders.open_todos())
-
-    def test_plan_rejects_nested_approvals_and_oversize(self):
-        for cmd in ("time then confirm action 00ff00", " then ".join(["time"] * 6)):
-            with self.assertRaises(ValueError):
-                self.agent.reply(cmd)
-        self.assertFalse(self.router.pending.actions)
 
     def test_plan_error_stops_remaining_steps(self):
-        plan = self.agent.reply("Remind me to test in 0 minutes then Add task failed")
-        self.assertIn("Stopped at step 1", self.agent.reply("confirm action " + plan.action_id))
-        self.assertFalse(reminders.open_todos())
-
-    def test_reviewed_command_failure_cancels_remaining_steps(self):
-        self.respond('{"action":"run_python","args":{"code":"print(1)"},"reply":""}')
-        plan = self.agent.reply("Check this code then Add task finished")
-        review = self.agent.reply("confirm action " + plan.action_id)
-        with patch("tools.terminal._run", return_value="Exit code 1\nTest error"):
-            result = self.agent.reply("confirm action " + review.action_id)
+        result = self.agent.reply("Remind me to test in 0 minutes then Add task failed")
         self.assertIn("Stopped at step 1", result)
         self.assertFalse(reminders.open_todos())
 
+    def test_command_failure_stops_remaining_steps(self):
+        with patch("tools.terminal._run", return_value="Exit code 1\nTest error") as run:
+            result = self.agent.reply("time then run PowerShell Get-Date then Add task finished")
+        run.assert_called_once()
+        self.assertIn("Stopped at step 2", result)
+        self.assertFalse(reminders.open_todos())
+
     def test_empty_list_does_not_stop_a_plan(self):
-        plan = self.agent.reply("my tasks then Add task First")
-        self.assertIn("First", self.agent.reply("confirm action " + plan.action_id))
+        self.assertIn("First", self.agent.reply("my tasks then Add task First"))
         self.assertEqual(len(reminders.open_todos()), 1)
 
-    def test_screen_button_prompt_reads_once_even_with_shortcut_reviews(self):
-        self.config["actions"]["confirm_shortcuts"] = True
+    def test_screen_button_prompt_reads_once(self):
         self.agent.llm.prepare_vision = MagicMock()
         self.agent.capture = MagicMock(return_value=b"image")
         self.agent.llm.read_only = MagicMock(return_value="A dashboard")
         answer = self.agent.reply("Screen: Explain what is on my screen.")
         self.agent.capture.assert_called_once_with()
-        self.assertFalse(self.router.pending.actions)
         self.agent.llm.prepare_vision.assert_called_once_with()
         self.assertEqual(answer, "A dashboard")
         self.agent.llm.read_only.assert_called_once_with(
@@ -137,24 +114,16 @@ class CommandTests(IsolatedTest):
         )
         self.assertFalse(self.agent.memory.get_recent_context("dashboard"))
 
-    def test_voice_web_search_needs_review(self):
-        self.config["actions"]["confirm_shortcuts"] = True
-        with patch("tools.web.web_search") as search:
-            review = self.agent.reply("Search web for a test", typed=False)
-            self.assertIsInstance(review, Approval)
-            self.assertIn("a test", review.description)
-            search.assert_not_called()
+    def test_voice_web_search_runs_once(self):
+        with patch("tools.web.web_search", return_value="Results") as search:
+            self.assertEqual(self.agent.reply("Search web for a test", typed=False), "Results")
+            search.assert_called_once_with("a test")
 
-    def test_screen_question_leaves_other_approvals_untouched(self):
-        self.agent.capture = MagicMock()
-        self.agent.llm.prepare_vision = MagicMock()
-        self.agent.llm.read_only = MagicMock(return_value="A dashboard")
-        action = self.agent.reply("Take a screenshot")
-        self.assertIsInstance(action, Approval)
-        self.assertEqual(self.agent.reply("Explain my screen"), "A dashboard")
-        self.assertEqual(list(self.router.pending.actions), [action.action_id])
-        self.agent.reply("cancel action " + action.action_id)
-        self.agent.capture.assert_called_once_with()
+    def test_voice_reminder_deletion(self):
+        self.agent.reply("Remind me to stretch in 20 minutes")
+        result = self.agent.reply("Delete reminder 1", typed=False)
+        self.assertIn("Deleted", result)
+        self.assertFalse(reminders.active_reminders())
 
 
 class ReadingTests(IsolatedTest):
@@ -206,7 +175,6 @@ class ReadingTests(IsolatedTest):
         result = self.agent.reply("Document: When is the meeting?")
         self.assertIn("5pm", result)
         self.assertIn("notes.md", result)
-        self.assertFalse(self.router.pending.actions)
         self.assertFalse(self.agent.memory.get_recent_context("notes"))
         self.agent.llm._chat.assert_not_called()
         self.agent.attach(None)

@@ -1,4 +1,4 @@
-"""Called only by approved requests in the tool router."""
+"""Run literal commands supplied directly by the user."""
 
 import subprocess
 import sys

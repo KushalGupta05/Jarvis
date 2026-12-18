@@ -8,7 +8,6 @@ from core.assistant import Assistant
 from core.config import DEFAULTS, load_config, save_config
 from memory import database, user_profile
 from tools import reminders, web
-from tools.pending_actions import Approval
 
 
 class IsolatedTest(unittest.TestCase):
@@ -94,13 +93,11 @@ class AssistantTests(IsolatedTest):
         self.assertNotIn("First message", prompt)
         self.assertNotIn("Private message", self.agent.memory.get_recent_context("Private"))
 
-    def test_clear_memory_requires_confirmation_and_preserves_tasks(self):
+    def test_clear_memory_immediately_preserves_tasks(self):
         self.agent.reply("Add task Read")
         self.agent.memory.add_interaction("Hello", "Welcome")
         user_profile.set_preference("color", "mint")
-        action = self.agent.reply("clear memory")
-        self.assertIn("color", user_profile.get_all_preferences())
-        self.agent.reply(f"confirm action {action.action_id}")
+        self.agent.reply("clear memory")
         self.assertEqual(user_profile.get_all_preferences(), {})
         self.assertEqual(self.agent.memory.get_recent_context("Hello"), "")
         self.assertIn("Read", self.agent.reply("My tasks"))
@@ -128,64 +125,79 @@ class AssistantTests(IsolatedTest):
         with self.assertRaises(TypeError):
             self.router.route("delete_file", {"path": "x", "confirm": True})
 
-    def test_one_time_typed_approval(self):
-        with patch("tools.terminal.subprocess.run") as run:
-            run.return_value.returncode = 0
-            run.return_value.stdout = "42"
-            run.return_value.stderr = ""
-            proposal = self.router.route("run_python", {"code": "print(42)"})
-            self.assertIsInstance(proposal, Approval)
-            self.assertIn("print(42)", self.agent.reply("pending actions"))
-            phrase = f"confirm action {proposal.action_id}"
-            self.agent.reply(phrase, typed=False)
-            run.assert_not_called()
-            self.assertIn("42", self.agent.reply(phrase))
-            self.agent.reply(phrase)
+    def test_explicit_code_runs_once_without_involving_the_model(self):
+        with patch("tools.terminal._run", return_value="Exit code 0\n42") as run:
+            answer = self.agent.reply("Run Python: print(42)")
+            self.assertIn("42", answer)
+            run.assert_called_once()
+            self.assertEqual(run.call_args.args[0][-1], "print(42)")
+            self.agent.llm._chat.assert_not_called()
+            self.agent.reply("Confirm action abc123")
             run.assert_called_once()
 
-    def test_cancel_and_expiry(self):
-        for expired in (True, False):
-            action = self.router.route("run_terminal", {"command": "Get-Date"})
-            if expired:
-                action.created -= 301
-            else:
-                self.agent.reply(f"cancel action {action.action_id}")
-            with patch("tools.terminal.subprocess.run") as run:
-                self.assertIn("expired", self.agent.reply(f"confirm action {action.action_id}"))
-                run.assert_not_called()
+    def test_model_cannot_invent_code_or_deletion_targets(self):
+        for tool in (
+            "run_python",
+            "run_terminal",
+            "clear_memory",
+            "delete_file",
+            "overwrite_file",
+            "type_text",
+            "press_key",
+        ):
+            self.assertNotIn(tool, self.router.tools)
+        self.respond('{"action":"run_python","args":{"code":"print(42)"},"reply":""}')
+        with patch("tools.terminal._run") as run, self.assertRaises(ValueError):
+            self.agent.reply("What is 6 times 7?")
+        run.assert_not_called()
 
-    def test_directory_requires_two_distinct_approvals(self):
+    def test_app_search_cannot_take_shell_or_launch_arguments(self):
+        for app in ("cmd /c whoami", "chrome --flags", "app\nextra"):
+            with self.assertRaises(ValueError):
+                self.router.route("open_app", {"name": app})
+
+    def test_direct_directory_deletion_uses_recycle_bin(self):
         folder = self.folder / "sample"
         folder.mkdir()
-        action = self.router.route("delete_file", {"path": str(folder)})
-        second = self.agent.reply(f"confirm action {action.action_id}")
-        self.assertIsInstance(second, Approval)
-        self.assertNotEqual(second.action_id, action.action_id)
-        self.assertTrue(folder.exists())
-        self.agent.reply(f"cancel action {second.action_id}")
-        self.assertTrue(folder.exists())
+        with patch("tools.file_manager.send2trash") as trash:
+            result = self.agent.reply(f'Delete folder "{folder}"')
+            self.assertIn("Recycle Bin", result)
+            trash.assert_called_once_with(str(folder))
+        self.agent.llm._chat.assert_not_called()
 
-    def test_overwrite_requires_consent(self):
-        path = self.folder / "test.txt"
-        path.write_text("old")
-        action = self.router.route("create_file", {"path": str(path), "content": "new"})
-        self.assertIn("Overwrite", action.description)
-        self.assertEqual(path.read_text(), "old")
-        self.agent.reply(f"confirm action {action.action_id}")
+    def test_protected_directory_is_preserved(self):
+        with patch("tools.file_manager.send2trash") as trash, self.assertRaises(ValueError):
+            self.router.route("delete_file", {"path": str(Path.home())})
+        trash.assert_not_called()
+
+    def test_create_and_explicit_overwrite(self):
+        path = self.folder / "demo file.txt"
+        output = self.router.route("create_file", {"path": str(path), "content": "original"})
+        self.assertIn("Saved", output)
+        self.assertEqual(path.read_text(), "original")
+        self.agent.reply(f'Overwrite file "{path}" with new')
         self.assertEqual(path.read_text(), "new")
 
-    def test_does_not_overwrite_a_newly_created_target(self):
+    def test_creating_a_file_never_clobbers_an_existing_target(self):
         path = self.folder / "project.txt"
-        action = self.router.route("create_file", {"path": str(path), "content": "draft"})
         path.write_text("unsaved work")
-        reply = self.agent.reply(f"confirm action {action.action_id}")
-        self.assertIn("changed during review", reply)
+        with self.assertRaises(FileExistsError):
+            self.router.route("create_file", {"path": str(path), "content": "draft"})
         self.assertEqual(path.read_text(), "unsaved work")
 
-    def test_local_screenshot_shortcut_requires_approval(self):
-        action = self.agent.reply("Take a screenshot")
-        self.assertIsInstance(action, Approval)
+    def test_screenshot_runs_once_in_voice_and_chat(self):
+        for typed in (True, False):
+            with patch.dict(
+                self.router.tools, {"take_screenshot": MagicMock(return_value="Saved.")}
+            ):
+                self.assertEqual(self.agent.reply("Take a screenshot", typed=typed), "Saved.")
+                self.router.tools["take_screenshot"].assert_called_once_with()
         self.agent.llm._chat.assert_not_called()
+
+    def test_old_shortcut_setting_is_ignored(self):
+        path = self.folder / "config.yaml"
+        path.write_text("actions:\n  confirm_shortcuts: true\n  other: 1\n")
+        self.assertEqual(load_config(path)["actions"], {"other": 1})
 
     def test_url_protocol_restrictions(self):
         for value in ("file:///somefile", "javascript:alert(1)", "https://a:b@example.org"):

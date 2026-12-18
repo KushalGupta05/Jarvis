@@ -163,10 +163,28 @@ def steps(text):
         return []
     if len(parts) > 5 or not all(parts):
         raise ValueError("Use between two and five non-empty steps.")
-    if any(
-        re.search(r"\b(?:confirm|approve|proceed with|cancel|abort) action\b", s, re.I)
-        or s.casefold() in {"clear memory", "pending actions", "list pending actions"}
-        for s in parts
-    ):
-        raise ValueError("Handle approvals and memory clearing separately.")
     return parts
+
+
+def literal_action(text):
+    """Keep user-provided commands and paths out of model generation."""
+    text = re.sub(r"^(?:(?:hey )?jarvis|please)[, ]+", "", text.strip(), flags=re.I)
+    if re.fullmatch(r"clear (?:saved )?memory[.!]?", text, re.I):
+        return "clear_memory", {}
+    if match := re.fullmatch(
+        r"(?:run|execute) (python|powershell|terminal)(?:\s*:\s*|\s+)(.+)", text, re.I | re.S
+    ):
+        if match[1].casefold() == "python":
+            return "run_python", {"code": match[2]}
+        return "run_terminal", {"command": match[2]}
+    if match := re.fullmatch(r"type(?: text)?(?:\s*:\s*|\s+)(.+)", text, re.I | re.S):
+        return "type_text", {"text": match[1]}
+    if match := re.fullmatch(r"press(?: key)?\s+([\w+ -]+)", text, re.I):
+        return "press_key", {"key": match[1].strip()}
+    if match := re.fullmatch(
+        r"(?:delete|remove|recycle) (?:the )?(?:file|folder|directory)\s+(.+)", text, re.I
+    ):
+        return "delete_file", {"path": match[1].strip().strip('"')}
+    if match := re.fullmatch(r"overwrite (?:file )?(.+?) with (.+)", text, re.I | re.S):
+        return "overwrite_file", {"path": match[1].strip().strip('"'), "content": match[2]}
+    return None

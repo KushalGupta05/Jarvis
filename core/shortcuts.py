@@ -2,8 +2,6 @@
 
 import re
 import webbrowser
-from collections.abc import Callable
-from dataclasses import dataclass
 from functools import partial
 from urllib.parse import urlencode
 
@@ -30,12 +28,6 @@ EXTRA_STEP = re.compile(
 )
 
 
-@dataclass(frozen=True)
-class Shortcut:
-    summary: str
-    run: Callable[[], str]
-
-
 def browse(site, query, chrome):
     url = ""
     if site == "YouTube":
@@ -46,9 +38,6 @@ def browse(site, query, chrome):
         url = "https://www.google.com/"
         if query:
             url += "search?" + urlencode({"q": query})
-    summary = f"Search {site} for “{query}”" if query else f"Open {site}"
-    if chrome and site != "Chrome":
-        summary += " in Chrome"
 
     def launch():
         try:
@@ -65,7 +54,7 @@ def browse(site, query, chrome):
             return f"Opened {site} results for “{query}”."
         return f"Opened {site}."
 
-    return Shortcut(summary, launch)
+    return launch
 
 
 def browser_shortcut(text):
@@ -135,10 +124,10 @@ def match_shortcut(phrase):
                 except OSError as exc:
                     return f"Could not launch {name}. {exc}"
 
-            return Shortcut(f"Open {name}", launch)
+            return launch
     command = commands.ALIASES.get(text.casefold(), text.casefold())
     if command in commands.MEDIA:
-        return Shortcut(command.capitalize(), getattr(pc_control, commands.MEDIA[command]))
+        return getattr(pc_control, commands.MEDIA[command])
     if match := re.fullmatch(r"search (?:the )?web(?: for)? (.+)", text, re.I):
-        return Shortcut(f"Search the web for “{match[1]}”", partial(web.web_search, match[1]))
+        return partial(web.web_search, match[1])
     return None

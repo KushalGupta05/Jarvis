@@ -115,7 +115,6 @@ class JarvisApp(QApplication):
         self.voice.notice.connect(lambda msg: self.chat_panel.append_message("System", msg))
         self.worker.state_changed.connect(self.state_changed)
         self.worker.message_generated.connect(self.display)
-        self.worker.review_requested.connect(self.chat_panel.review)
         self.worker.finished_request.connect(self.refresh_planner)
         self.health = QNetworkAccessManager(self)
         self.health.setProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))

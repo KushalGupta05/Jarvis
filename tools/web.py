@@ -1,28 +1,119 @@
+import re
 import urllib.parse
 import webbrowser
+from dataclasses import dataclass
 
 import requests
 from bs4 import BeautifulSoup
 
 
+@dataclass(frozen=True)
+class Result:
+    title: str
+    snippet: str
+    url: str
+
+    @property
+    def host(self):
+        return urllib.parse.urlsplit(self.url).hostname or ""
+
+
+def publisher_excerpt(url, topic):
+    """Read a fixed public reference when the search index misses the publisher."""
+    response = requests.get(url, timeout=5, allow_redirects=False)
+    response.raise_for_status()
+    if response.status_code != 200:
+        return None
+    page = BeautifulSoup(response.content, "html.parser")
+    for p in page.find_all("p"):
+        body = " ".join(p.get_text(" ", strip=True).split())
+        if topic.casefold() in body.casefold() and page.title:
+            return Result(page.title.get_text(strip=True), body[:520], url)
+    return None
+
+
+def search_results(query, limit=3):
+    """Keep provider links separate from untrusted text and never fetch result pages."""
+    from ddgs import DDGS
+    from ddgs.exceptions import DDGSException
+
+    try:
+        rows = DDGS(timeout=6).text(
+            query, region="in-en", backend="startpage,duckduckgo,yahoo,brave", max_results=12
+        )
+    except DDGSException as exc:
+        if "no results found" in str(exc).casefold():
+            return []
+        raise
+    results = []
+    seen = set()
+    site = re.search(r"\bsite:([\w.-]+)", query, re.I)
+    terms = re.findall(r'"([^"]+)"', query)
+    for row in rows:
+        url = (row.get("href") or "").strip()
+        try:
+            validate_url(url)
+        except ValueError:
+            continue
+        title = " ".join((row.get("title") or "").split())[:180]
+        body = " ".join((row.get("body") or "").split())[:520]
+        if not title or not body or url in seen:
+            continue
+        result = Result(title, body, url)
+        if site and not ("." + result.host).endswith("." + site[1].lower()):
+            continue
+        if terms and any(term.casefold() not in (title + " " + body).casefold() for term in terms):
+            continue
+        results.append(result)
+        seen.add(url)
+    # Prefer pages mentioning the full subject over generic company landing pages.
+    keywords = set(re.findall(r"\w{4,}", query.casefold())) - {
+        "what",
+        "where",
+        "when",
+        "which",
+        "about",
+        "please",
+        "search",
+        "site",
+        "with",
+        "from",
+    }
+
+    def relevance(result):
+        text = (result.title + " " + result.snippet).casefold()
+        return sum(word in text for word in keywords)
+
+    if len(keywords) > 1:
+        results.sort(key=relevance, reverse=True)
+    return results[:limit]
+
+
+def source_list(results):
+    return "\n\nWeb sources\n" + "\n\n".join(
+        f"[Web {i}] {r.title}\n{r.url}" for i, r in enumerate(results, 1)
+    )
+
+
 def web_search(query):
     try:
-        from duckduckgo_search import DDGS
-
-        results = []
-        with DDGS() as ddgs:
-            for r in ddgs.text(query, max_results=3):
-                results.append(f"Title: {r['title']}\nSnippet: {r['body']}\nURL: {r['href']}\n")
-        if not results:
-            return f"No results found for {query}"
-        return "".join(results)
-    except Exception as e:
-        return f"Error searching: {e}"
+        results = search_results(query)
+    except Exception:
+        return "Could not reach the web search service. Try again in a moment."
+    if not results:
+        return "No matching web sources found. Try more specific search terms."
+    summary = "\n\n".join(f"{r.snippet} [Web {i}]" for i, r in enumerate(results, 1))
+    return summary + source_list(results)
 
 
 def validate_url(url):
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username:
+    if (
+        parts.scheme not in {"http", "https"}
+        or not parts.hostname
+        or parts.username is not None
+        or re.search(r"[\s\\]", url)
+    ):
         raise ValueError("Enter an HTTP or HTTPS address without credentials.")
 
 
@@ -52,13 +143,12 @@ def scrape_page(url):
 def youtube_search(query):
     try:
         # DuckDuckGo video search as a proxy for youtube search
-        from duckduckgo_search import DDGS
+        from ddgs import DDGS
 
         results = []
-        with DDGS() as ddgs:
-            for r in ddgs.videos(query, max_results=3):
-                if "youtube.com" in r["content"]:
-                    results.append(f"Title: {r['title']}\nURL: {r['content']}\n")
+        for r in DDGS(timeout=6).videos(query, max_results=3):
+            if "youtube.com" in r["content"]:
+                results.append(f"Title: {r['title']}\nURL: {r['content']}\n")
         if not results:
             return f"No YouTube results found for {query}"
         return "".join(results)

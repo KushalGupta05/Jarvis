@@ -1,4 +1,4 @@
-"""Manual local integration check. No action is approved or executed."""
+"""Manual local integration check. No tool is executed."""
 
 from core.config import load_config
 from core.llm import LLMBrain

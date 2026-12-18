@@ -2,22 +2,7 @@ import os
 import shutil
 from pathlib import Path
 
-
-def file_state(path):
-    """Detect a changed target while a user is reviewing a file operation."""
-    target = Path(path)
-    try:
-        stat = target.lstat()
-    except FileNotFoundError:
-        return None
-    return (
-        stat.st_dev,
-        stat.st_ino,
-        stat.st_mode,
-        stat.st_size,
-        stat.st_mtime_ns,
-        target.resolve(),
-    )
+from send2trash import send2trash
 
 
 def list_files(path):
@@ -44,8 +29,19 @@ def read_file(path):
 
 
 def create_file(path, content):
-    Path(path).write_text(content, encoding="utf-8")
+    with Path(path).open("x", encoding="utf-8") as output:
+        output.write(content)
     return f"Saved {path}."
+
+
+def overwrite_file(path, content):
+    target = Path(path)
+    if not target.is_file() or target.is_symlink():
+        raise ValueError("Choose an existing regular file to overwrite.")
+    with target.open("r+", encoding="utf-8") as output:
+        output.write(content)
+        output.truncate()
+    return f"Replaced the contents of {path}."
 
 
 def move_file(src, dst):
@@ -57,9 +53,9 @@ def move_file(src, dst):
 
 def delete_file(path):
     target = Path(path)
-    if target.is_symlink() or target.is_file():
-        target.unlink()
-    elif target.is_dir():
+    if not target.exists() and not target.is_symlink():
+        raise FileNotFoundError(path)
+    if target.is_dir():
         resolved = target.resolve()
         if (
             resolved == Path.home()
@@ -67,10 +63,8 @@ def delete_file(path):
             or Path.cwd().is_relative_to(resolved)
         ):
             raise ValueError("Refusing to remove a protected directory.")
-        shutil.rmtree(path)
-    else:
-        raise FileNotFoundError(path)
-    return f"Deleted {target}."
+    send2trash(str(target))
+    return f"Sent {target} to the Recycle Bin."
 
 
 def create_folder(path):

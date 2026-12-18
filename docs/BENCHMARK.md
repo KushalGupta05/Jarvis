@@ -11,7 +11,7 @@ The test PC had a Ryzen 7 7840HS, 16 GB of RAM and an RTX 3050 Laptop GPU with 6
 
 ## What the numbers measure
 
-Each model answered the same 20 prompts twice. The first 12 helped refine the tool format. The last eight were added for the final comparison. Jarvis supplied its 39 tool signatures, restricted each action to its own arguments, disabled thinking and set temperature to zero with a 4,096-token context. The prompts used English and Hinglish without personal history. No tools ran. The test bypassed Jarvis's direct command shortcuts to measure the models separately.
+Each model answered the same 20 prompts twice. The first 12 helped refine the tool format. The last eight were added for the final comparison. The benchmark used the 39 tool signatures available at the time, restricted each action to its own arguments, disabled thinking and set temperature to zero with a 4,096-token context. The prompts used English and Hinglish without personal history. No tools ran. The current release handles several sensitive commands directly and has a different set of model tools. These historical scores do not measure document research or web searches. The test bypassed Jarvis's direct command shortcuts to measure the models separately.
 
 The [scoring code](../benchmark.py) checks the requested action, exact parameter names and acceptable values, or an exact short text answer. We ranked by correct fraction and used median warm response time as a tiebreaker. Warm time covers the last 39 requests. Token rate uses Ollama's generation counters over all 40. These short tasks do not measure long-form writing, general reasoning or visual accuracy.
 

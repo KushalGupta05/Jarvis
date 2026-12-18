@@ -2,7 +2,7 @@ from copy import deepcopy
 from datetime import datetime
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -18,7 +18,6 @@ from PyQt6.QtWidgets import (
 
 from core.config import save_config
 from core.replies import formatted_reply
-from tools.pending_actions import APPROVAL_SECONDS, parse_decision
 from ui.art import MINT, MUTED, Sphere, icon
 from ui.orb import COLORS
 from ui.pages import Planner, Settings
@@ -26,7 +25,6 @@ from ui.widgets import (
     STYLE,
     Composer,
     action,
-    button,
     clear_layout,
     label,
     scroll_area,
@@ -35,12 +33,13 @@ from ui.widgets import (
 
 
 class MessageText(QTextBrowser):
-    """Only assistant replies get formatting. Reviews always show literal arguments."""
+    """Only assistant replies get formatting."""
 
     def __init__(self, text, *, answer=False):
         super().__init__()
         self.setOpenLinks(False)
         self.setOpenExternalLinks(False)
+        self.anchorClicked.connect(self.open_source)
         if answer and (html := formatted_reply(text)):
             self.document().setDefaultStyleSheet("""
                 h1, h2, h3, h4, h5, h6 {font-size: 16px; color: #a6f1e2; margin: 6px 0;}
@@ -60,6 +59,16 @@ class MessageText(QTextBrowser):
         self.document().setDocumentMargin(0)
         self.document().documentLayout().documentSizeChanged.connect(self.resize_to_text)
         self.resize_to_text()
+
+    @staticmethod
+    def open_source(url):
+        if (
+            url.isValid()
+            and url.scheme() in {"http", "https"}
+            and url.host()
+            and not url.userInfo()
+        ):
+            QDesktopServices.openUrl(url)
 
     def resize_to_text(self):
         self.setFixedHeight(int(self.document().size().height()) + 3)
@@ -90,7 +99,6 @@ class ChatPanel(QWidget):
         self.document = ""
         self.attaching = False
         self.drag_offset = None
-        self.reviews = {}
 
         window = QVBoxLayout(self)
         window.setContentsMargins(0, 0, 0, 0)
@@ -161,7 +169,6 @@ class ChatPanel(QWidget):
             self.pages.addWidget(page)
         self.settings.saved.connect(self.apply_config)
         self.settings.clear_requested.connect(lambda: self.submit("Clear memory"))
-        self.reminders.remove_requested.connect(self.submit)
         self.pages.currentChanged.connect(self.update_header)
         self.thread.currentChanged.connect(self.update_header)
         self.update_header()
@@ -272,12 +279,10 @@ class ChatPanel(QWidget):
         self.detach_document()
         self.stop_speech.emit()
         clear_layout(self.entries)
-        self.reviews.clear()
         self.thread.setCurrentIndex(0)
         self.update_preferences()
 
     def start_search(self):
-        self.detach_document()
         self.input_box.setPlainText("Search web for " + self.input_box.toPlainText())
         cursor = self.input_box.textCursor()
         cursor.movePosition(cursor.MoveOperation.End)
@@ -341,15 +346,13 @@ class ChatPanel(QWidget):
         text = self.input_box.toPlainText().strip()
         if text:
             self.input_box.clear()
-            if self.document and not parse_decision(text):
+            if self.document:
                 text = "Document: " + text
             self.submit(text)
 
     def submit(self, text):
         self.go_back()
         self.stop_speech.emit()
-        if decision := parse_decision(text):
-            self.disable_review(decision[0])
         self.append_message("You", text)
         self.message_submitted.emit(text)
 
@@ -362,6 +365,7 @@ class ChatPanel(QWidget):
             "starting": "Starting AI",
             "checking": "Checking AI",
             "analyzing": "Reading screen",
+            "searching": "Searching web",
         }.get(status, status.capitalize())
         if status == "idle" and self.monitoring:
             pretty = "Wake mic on"
@@ -381,6 +385,7 @@ class ChatPanel(QWidget):
                 "starting": "Starting Ollama…",
                 "checking": "Checking vision…",
                 "analyzing": "Analyzing image…",
+                "searching": "Checking web sources…",
                 "speaking": "Esc to stop",
             }.get(status, "Hold to talk")
         )
@@ -399,21 +404,7 @@ class ChatPanel(QWidget):
         )
         self.set_status(self.state)
 
-    def review(self, description, key):
-        self.go_back()
-        self.append_message(
-            "Review action", f"{description}\n\nID {key}  ·  Expires in 5 minutes", key
-        )
-
-    def disable_review(self, key):
-        row = self.reviews.pop(key, None)
-        if row:
-            row.setEnabled(False)
-
-    def resolve(self, key, approve):
-        self.submit(f"{'Confirm' if approve else 'Cancel'} action {key}")
-
-    def append_message(self, sender, text, key=None):
+    def append_message(self, sender, text):
         self.thread.setCurrentIndex(1)
         mine = sender == "You"
         outer = QWidget()
@@ -452,23 +443,9 @@ class ChatPanel(QWidget):
         heading.addWidget(copy)
         column.addLayout(heading)
         column.addWidget(MessageText(text, answer=sender == "Jarvis"))
-        if key:
-            actions = QWidget()
-            controls = QHBoxLayout(actions)
-            controls.setContentsMargins(0, 6, 0, 0)
-            controls.addWidget(button("Cancel", lambda: self.resolve(key, False)))
-            controls.addWidget(button("Confirm", lambda: self.resolve(key, True), "primary"))
-            column.addWidget(actions)
-            self.reviews[key] = actions
-            expiry = QTimer(actions, singleShot=True)
-            expiry.timeout.connect(lambda: self.disable_review(key))
-            expiry.start(APPROVAL_SECONDS * 1000)
         self.entries.addWidget(outer)
         if self.entries.count() > 60:
             old = self.entries.takeAt(0).widget()
-            self.reviews = {
-                k: value for k, value in self.reviews.items() if not old.isAncestorOf(value)
-            }
             old.deleteLater()
         QTimer.singleShot(0, self.scroll_down)
 

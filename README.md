@@ -33,18 +33,18 @@ The header checks the local service at launch, after requests and every 20 secon
 | `Add task prepare slides` · `My tasks` · `Complete task 1` | Keeps a local task list |
 | `Remind me to stretch in 20 minutes` | Schedules a reminder using local time |
 | `Kal subah 9 baje meeting yaad dilana` | Schedules a meeting reminder for tomorrow at 9 AM |
-| `Mere reminders dikhao` · `Delete reminder 1` | Lists reminders or asks before removing one |
+| `Mere reminders dikhao` · `Delete reminder 1` | Lists reminders or removes the selected reminder |
 | `Chrome kholo` · `Agla gaana chalao` | Opens Chrome or skips a track immediately |
 | `Open Chrome and search YouTube` | Opens YouTube directly in Chrome |
 | `Open Chrome and search YouTube for guitar lessons` | Opens the YouTube results page in one step |
 | `Chrome kholo aur YouTube pe Arijit Singh search karo` | Opens the requested search in Chrome |
 | `Open Chrome and search for YouTube` | Shows Google results for YouTube in Chrome |
-| `Add task revise phir my tasks` | Shows both steps and waits for your approval |
+| `Add task revise phir my tasks` | Adds the task, then shows the updated list |
 | `Search web for Python tutorials` | Sends a search query online and reads back results |
 | `Screen: What does this error mean?` | Analyzes one image of the primary screen locally without a confirmation prompt |
 | `Analyze whats going on in my screen` | Recognizes a screen question without needing the prefix |
-| `Take a screenshot` | Asks to **save** a PNG under `screenshots/` |
-| `Pending actions` · `Help` | Lists outstanding reviews or command examples |
+| `Take a screenshot` | Saves a PNG under `screenshots/` |
+| `Help` | Lists command examples |
 
 Keep Jarvis running for timely reminder notifications. Overdue reminders appear on the next launch. The console checks between prompts. In Settings, **Start in the tray when I sign in to Windows** controls the current account's startup entry. At sign-in the waveform appears and the chat panel stays closed when the tray is available. A second launch normally opens the existing panel.
 
@@ -60,17 +60,27 @@ Keep Jarvis running for timely reminder notifications. Overdue reminders appear 
 - **Ctrl+O** or the paperclip opens a local PDF, DOCX, TXT or Markdown file. While the filename is visible, typed and spoken questions go to the document reader. Click the filename to detach. In the console, use `/attach "C:\Notes\report.pdf"`, then `Document: When is the deadline?` and `/detach`.
 - The reader extracts text and Word tables, selects up to six excerpts and lists their labels. Summaries sample long documents. Check the cited passages for important details. Use text-based PDFs up to 250 pages or run OCR first. Limits are 20 MB and 250,000 extracted characters.
 - Hide sensitive windows before asking “What's going on in my screen?” or “Meri screen pe kya chal raha hai?” You can also click the monitor or press **Ctrl+Shift+S**. Each screen question, typed or spoken, starts analysis without a confirmation prompt. Jarvis checks the local vision model, hides its panel and waveform, takes one primary-screen snapshot, and asks Qwen3.5 for an explanation. It skips capture if the model check fails. Install the model with `ollama pull qwen3.5:4b`.
+- Ask “Search the web for Java release dates” while reading a file. The globe button keeps the document attached. Questions about current facts and the value of recognized training certificates can also look up public sources automatically. Use “document only” for local reading. The footer lists document excerpts and links to the web sources returned. Copy preserves full URLs.
+- Jarvis uses the PC clock for date comparisons. A past course end date does not establish expiry. Public program information cannot authenticate an individual certificate. Automatic credential lookups use known public program names and issuer domains. For an unfamiliar subject, include a public topic after “Search web for”. Search providers receive the query, so keep personal details out of it.
 - Both readers answer in a separate mode with no action tools. Their inputs and answers stay out of saved chat history. The screen reader keeps the image in memory only. Answers remain visible until you clear the chat or exit.
 
-### Review actions
+### How actions run
 
-Explicit app, media and search shortcuts run without confirmation for both typing and speech. Internet searches send the requested terms to the search provider. Enable **Settings → Ask before app, search and media shortcuts** to review them first. A combined Chrome search uses one browser launch and at most one prompt.
+Typed and spoken commands run immediately. A plan can contain two to five steps joined by `then` or `phir`. A reported error stops later steps. Earlier changes remain. Speech recognition mistakes can trigger an unintended action, especially with hands-free listening enabled.
 
-Instant launches use known install locations for Chrome, Notepad, Calculator, VS Code and Spotify. An explicit Chrome request uses Chrome. Standalone YouTube and Google shortcuts use the default browser. Model-selected app launches, arbitrary URLs, file tools, saving screenshots and code still require approval.
+An explicit Chrome request uses Chrome. Standalone YouTube and Google shortcuts use the default browser. Searches and live questions contact external services. Jarvis keeps the screen and attached document out of the action router.
 
-Join two to five commands using `then` or `phir`. Review the plan first. Jarvis asks again before sensitive steps such as app control, file operations, web tools, code execution and memory clearing. Check the arguments before selecting **Confirm**. Approvals expire after five minutes, work once and disappear on exit. Cancelling stops subsequent steps. Earlier changes remain. Removing a directory requires two approvals.
+Jarvis accepts these instructions directly from you. The model cannot supply the code, replacement text, keystrokes or deletion targets for them.
 
-Use the buttons or type `confirm action ABC123` or `cancel action ABC123` with the displayed ID. Voice input and model output cannot approve actions. **Approved Python and PowerShell run with your Windows permissions.** They can change files and access the internet. Closing an app may discard unsaved work.
+| Example | What happens |
+| --- | --- |
+| `Run Python: print(42)` · `Run PowerShell: Get-Date` | Executes the supplied code with your Windows permissions |
+| `Type text hello` · `Press key ctrl+s` | Sends input to the active window |
+| `Delete file "C:\Notes\old.txt"` · `Delete folder "C:\Notes\old"` | Requests removal through the Windows Recycle Bin |
+| `Overwrite file "C:\Notes\draft.txt" with hello` | Replaces the file contents immediately |
+| `Clear saved memory` | Erases conversations and preferences |
+
+Only run code you trust. Commands can change files and use the internet. Closing an app can discard unsaved work. Creating a new file fails if the path already exists.
 
 | Shortcut | Action |
 | --- | --- |
@@ -85,7 +95,7 @@ Use the buttons or type `confirm action ABC123` or `cancel action ABC123` with t
 - Qwen3 4B Instruct handles ordinary chat, actions and document questions. Qwen3.5 4B handles images and serves as a fallback for chat on Ollama response errors. See the [hardware comparison](docs/BENCHMARK.md) and [recorded responses](docs/benchmark.json).
 - `config.yaml` contains personal settings. See [config.example.yaml](config.example.yaml) for defaults and optional folder tracking under `memory.watch`.
 - `data/jarvis.db` holds tasks, reminders, preferences and remembered chats. **Remember conversations and preferences** controls saving and recall. **Find related conversations and passages** enables local MiniLM matching across up to 250 recent turns and attached documents. Keyword matching is available when the model is missing.
-- **Clear saved memory** removes conversations and preferences after review. It keeps reminders and tasks. Earlier Chroma archives stay on disk outside active recall. To include an old archive in clearing, install `requirements-memory.txt` first.
+- **Clear saved memory** immediately removes conversations and preferences. It keeps reminders and tasks. Earlier Chroma archives stay on disk outside active recall. To include an old archive in clearing, install `requirements-memory.txt` first.
 - Audio stays in memory. Transcribed chat follows the same memory setting as typed chat. Web searches, weather, media links and other online tools contact external services. Use local Ollama models only.
 - Model weights are excluded from Git. Setup verifies downloaded assets against SHA-256 hashes. Review the [openWakeWord pretrained model terms](https://github.com/dscripka/openWakeWord#license) for the noncommercial wake detector and the [Piper voice model cards](https://huggingface.co/rhasspy/piper-voices/tree/main) before redistribution.
 

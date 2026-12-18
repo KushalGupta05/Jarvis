@@ -1,5 +1,6 @@
 import ctypes
 import os
+import re
 import subprocess
 import time
 from datetime import datetime
@@ -9,8 +10,7 @@ import psutil
 
 from core.config import ROOT
 
-# Only fixed installation paths qualify for instant launch. Never type an
-# unreviewed name into the Start menu or resolve it from the working directory.
+# Prefer known installation paths before using Start menu search.
 PROGRAMS = {
     "chrome": [
         (root, "Google/Chrome/Application/chrome.exe")
@@ -47,6 +47,8 @@ def open_app(name):
     if path := installed_app(name):
         launch_installed(path)
         return f"Opened {name}."
+    if not re.fullmatch(r"[\w][\w .+-]{0,79}", name) or " -" in name:
+        raise ValueError("Use an app name without commands or launch arguments.")
     import pyautogui
 
     pyautogui.press("win")

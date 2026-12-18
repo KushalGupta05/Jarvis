@@ -13,7 +13,7 @@ QUESTION = "analyze whats going on in my screen"
 
 
 class VisionRoutingTests(IsolatedTest):
-    def test_natural_questions_bypass_chat_and_approval(self):
+    def test_natural_questions_bypass_chat(self):
         self.agent.capture = MagicMock(return_value=b"image")
         self.agent.llm.prepare_vision = MagicMock()
         self.agent.llm.read_only = MagicMock(return_value="A window.")
@@ -43,7 +43,6 @@ class VisionRoutingTests(IsolatedTest):
                     self.agent.llm.prepare_vision.assert_called_once_with()
                     self.agent.capture.assert_called_once_with()
                     self.agent.llm.read_only.assert_called_once_with(question, image=b"image")
-                    self.assertFalse(self.router.pending.actions)
         self.agent.llm._chat.assert_not_called()
 
     def test_routing_does_not_replace_other_requests(self):

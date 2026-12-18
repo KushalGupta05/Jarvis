@@ -1,58 +1,38 @@
-"""Advance explicit user steps. Only a human can resume an approval."""
+"""Run explicit steps in order. A failure ends the sequence."""
 
 import re
-
-from tools.pending_actions import Approval
 
 
 def failed(value):
     # Older tools return status strings. Empty lists are successful queries.
     text = str(value).casefold()
-    return (
-        text.startswith(
-            (
-                "error",
-                "could not",
-                "failed",
-                "i couldn't",
-                "ollama couldn't",
-                "no open todo found",
-                "no active reminder found",
-                "install the ollama",
-                "memory is off",
-            )
+    return text.startswith(
+        (
+            "error",
+            "could not",
+            "failed",
+            "i couldn't",
+            "ollama couldn't",
+            "no open todo found",
+            "no active reminder found",
+            "install the ollama",
+            "memory is off",
+            "attach a document first",
         )
-        or "changed during review" in text
-        or bool(re.match(r"exit code -?[1-9]", text))
-    )
+    ) or bool(re.match(r"exit code -?[1-9]", text))
 
 
-def request_plan(pending, parts, execute):
+def run_plan(parts, execute):
     results = []
-
-    def run(index, callback=None):
+    for index, part in enumerate(parts, 1):
         try:
-            value = callback() if callback else execute(parts[index])
+            value = execute(part)
         except Exception as exc:
-            return "\n".join([*results, f"Stopped at step {index + 1}. {exc}"])
-        if isinstance(value, Approval):
-            # Reuse the actual action ID and callback, including any second confirmation.
-            action = value.callback
-            value.description = (
-                f"Step {index + 1} of {len(parts)} · {parts[index]}\n{value.description}"
-            )
-            value.callback = lambda: run(index, action)
-            return value
-        results.append(f"{index + 1}. {value}")
-        if failed(value) and index + 1 < len(parts):
-            results.append(f"Stopped at step {index + 1}.")
-        elif index + 1 < len(parts):
-            return run(index + 1)
-        return "\n".join(results)
-
-    summary = "\n".join(f"{i}. {part}" for i, part in enumerate(parts, 1))
-    return pending.request(
-        f"Run these {len(parts)} steps in order?\n{summary}\n\nSensitive steps ask again. "
-        "Cancelling stops remaining steps. Completed steps stay applied.",
-        lambda: run(0),
-    )
+            results.append(f"Stopped at step {index}. {exc}")
+            break
+        results.append(f"{index}. {value}")
+        if failed(value):
+            if index < len(parts):
+                results.append(f"Stopped at step {index}.")
+            break
+    return "\n".join(results)

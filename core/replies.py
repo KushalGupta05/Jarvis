@@ -2,6 +2,7 @@
 
 import re
 from html import escape
+from urllib.parse import urlsplit
 
 from markdown_it import MarkdownIt
 
@@ -15,12 +16,33 @@ MARKUP = re.compile(
     r"(?m)^\s*(?:#{1,6} |[*+-] |\d+[.)] |> |\||~~~|[-*_]{3,}$)|[*\x60]|\]\(|~~|__\S"
 )
 URL = re.compile(r"(?:https?://|www\.)[^\s<>]+", re.I)
-CITATION = re.compile(r"\[(?:Page \d+|Table \d+|Text|Body)(?:\s*·\s*\d+)?\]", re.I)
+CITATION = re.compile(r"\[(?:Page \d+|Table \d+|Text|Body|Web \d+)(?:\s*·\s*\d+)?\]", re.I)
 DECORATION = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27bf\ufe0f\u200d]")
 DASHES = re.compile(r"\s*(?:[-_]{2,}|[—–]+)\s*|\s+-\s+")
 
 
 def formatted_reply(text):
+    body, _, sources = text.rpartition("\n\nWeb sources\n")
+    if sources:
+        rows = []
+        for source in sources.split("\n\n"):
+            title, _, url = source.partition("\n")
+            if not re.fullmatch(r"\[Web \d+\] .+", title) or not re.fullmatch(
+                r"https?://[^\s\\]+", url
+            ):
+                break
+            try:
+                parts = urlsplit(url)
+                if not parts.hostname or parts.username is not None:
+                    break
+            except ValueError:
+                break
+            rows.append(
+                f'<p>{escape(title)}<br><a href="{escape(url)}" style="color:#72edda">'
+                f"{escape(parts.netloc)} ↗</a></p>"
+            )
+        else:
+            return MD.render(body) + "<p><strong>Web sources</strong></p>" + "".join(rows)
     if not MARKUP.search(text):
         return None
     return MD.render(text)
@@ -46,7 +68,7 @@ def clean_line(line):
 
 def spoken_reply(text, limit=1200):
     """Skip markup, repeated adjacent lines, code listings and source footers."""
-    text = re.split(r"\n\n[^\n]+ · Excerpts used\n", text, maxsplit=1)[0]
+    text = re.split(r"\n\n(?:[^\n]+ · Excerpts used|Web sources)\n", text, maxsplit=1)[0]
     lines = []
     row = None
     headers = []
