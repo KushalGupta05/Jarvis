@@ -41,6 +41,7 @@ The header checks the local service at launch, after requests and every 20 secon
 | `Open Chrome and search for YouTube` | Shows Google results for YouTube in Chrome |
 | `Add task revise phir my tasks` | Adds the task, then shows the updated list |
 | `Search web for Python tutorials` | Sends a search query online and reads back results |
+| `Create a Word document listing REST API courses` | Collects public course links and writes a new Word file under `outputs/` |
 | `Screen: What does this error mean?` | Analyzes one image of the primary screen locally without a confirmation prompt |
 | `Analyze whats going on in my screen` | Recognizes a screen question without needing the prefix |
 | `Take a screenshot` | Saves a PNG under `screenshots/` |
@@ -65,6 +66,8 @@ Keep Jarvis running for timely reminder notifications. Overdue reminders appear 
 - Both readers answer in a separate mode with no action tools. Their inputs and answers stay out of saved chat history. The screen reader keeps the image in memory only. Answers remain visible until you clear the chat or exit.
 
 ### How actions run
+
+Word exports use Word paragraphs, lists, headings, hyperlinks and tables. Jarvis reopens each generated package before saving it. A course list uses live search titles and excerpts, which can include catalogs. Check availability and costs with the providers. The text writer rejects unsupported formats such as PDF and PowerPoint.
 
 Typed and spoken commands run immediately. A plan can contain two to five steps joined by `then` or `phir`. A reported error stops later steps. Earlier changes remain. Speech recognition mistakes can trigger an unintended action, especially with hands-free listening enabled.
 

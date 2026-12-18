@@ -11,7 +11,7 @@ from core.plans import run_plan
 from core.shortcuts import match_shortcut
 from memory import injector
 from memory.conversation import ConversationMemory
-from tools import ToolRouter, pc_control, reminders
+from tools import ToolRouter, file_manager, pc_control, reminders, word
 
 LOCAL = {
     "system status": pc_control.get_system_status,
@@ -78,6 +78,19 @@ class Assistant:
                 self.llm,
                 self.config["memory"]["semantic"],
             )
+        if command in {"what are your abilities", "what can you do", "what are your capabilities"}:
+            return (
+                "I can open apps, search the web, manage files and Word documents, "
+                "control media, schedule reminders and track tasks. I can explain a screenshot "
+                "or answer questions about an attached document with sources.\n\n"
+                "Try ‘Create a Word document listing REST API courses’ or ‘What's on my screen?’"
+            )
+        if (topic := word.course_topic(text)) and not research.LOCAL_ONLY.search(text):
+            self.llm.status("searching")
+            try:
+                return file_manager.course_document(topic)
+            finally:
+                self.llm.status("thinking")
         if not research.LOCAL_ONLY.search(text) and (shortcut := match_shortcut(text)):
             return shortcut()
         if parts := commands.steps(text):

@@ -60,6 +60,8 @@ def search_results(query, limit=3):
         if not title or not body or url in seen:
             continue
         result = Result(title, body, url)
+        if result.host.endswith(".bing.com") and urllib.parse.urlsplit(url).path == "/aclick":
+            continue
         if site and not ("." + result.host).endswith("." + site[1].lower()):
             continue
         if terms and any(term.casefold() not in (title + " " + body).casefold() for term in terms):

@@ -20,6 +20,8 @@
 # Local planning notes, scratch files and exports
 /jarvis_prd.md
 /*.html
+/*.docx
+~$*.docx
 
 # Development
 /venv/

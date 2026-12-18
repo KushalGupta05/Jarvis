@@ -186,6 +186,8 @@ named arguments and no reply, for example:
 For set_reminder use e.g. "in 10 minutes" or "tomorrow 9am". In Hinglish, "kal subah 9 baje"
 means "tomorrow 9am", "shaam" is PM, "yaad dilana" means set a reminder, and "kholo" means open.
 Do not add arguments to tools with empty parentheses. Use the exact parameter names.
+For a requested Word document use create_file with a .docx path and Markdown content.
+Include links only when provided. Never invent course fees, durations, or web addresses.
 Do not claim success or ask for confirmation. Jarvis runs the selected tool and reports its result.
 Available tools:
 {signatures}
