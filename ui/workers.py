@@ -22,7 +22,7 @@ class JarvisWorker(QThread):
 
     def __init__(self, config):
         super().__init__()
-        self.assistant = Assistant(config)
+        self.assistant = Assistant(config, status=self.state_changed.emit)
         self.inbox = queue.Queue()
         self.mic = Event()
         self.speaking = Event()

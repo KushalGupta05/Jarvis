@@ -123,13 +123,16 @@ class CommandTests(IsolatedTest):
         self.assertEqual(len(reminders.open_todos()), 1)
 
     def test_voice_cannot_confirm_screen(self):
+        self.agent.llm.prepare_vision = MagicMock()
         self.agent.capture = MagicMock(return_value=b"image")
         self.agent.llm.read_only = MagicMock(return_value="A dashboard")
         plan = self.agent.reply("Screen: What is this?")
         self.agent.capture.assert_not_called()
         self.agent.reply("confirm action " + plan.action_id, typed=False)
         self.agent.capture.assert_not_called()
+        self.agent.llm.prepare_vision.assert_not_called()
         answer = self.agent.reply("confirm action " + plan.action_id)
+        self.agent.llm.prepare_vision.assert_called_once_with()
         self.assertEqual(answer, "A dashboard")
         self.agent.llm.read_only.assert_called_once_with("What is this?", image=b"image")
         self.assertFalse(self.agent.memory.get_recent_context("dashboard"))

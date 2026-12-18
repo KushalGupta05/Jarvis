@@ -1,12 +1,20 @@
 import hashlib
+import json
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QTimer
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtCore import QPoint, QTimer, QUrl
+from PyQt6.QtNetwork import (
+    QLocalServer,
+    QLocalSocket,
+    QNetworkAccessManager,
+    QNetworkProxy,
+    QNetworkRequest,
+)
 from PyQt6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from core.config import ROOT, load_config
+from core.ollama_service import ENDPOINT
 from core.tts import TextToSpeech
 from memory import database, file_index
 from tools import reminders
@@ -109,6 +117,15 @@ class JarvisApp(QApplication):
         self.worker.message_generated.connect(self.display)
         self.worker.review_requested.connect(self.chat_panel.review)
         self.worker.finished_request.connect(self.refresh_planner)
+        self.health = QNetworkAccessManager(self)
+        self.health.setProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
+        self.health.finished.connect(self.health_result)
+        self.checking_service = False
+        self.health_timer = QTimer(self, interval=20000)
+        self.health_timer.timeout.connect(self.check_service)
+        self.health_timer.start()
+        self.worker.finished_request.connect(self.check_service)
+        self.check_service()
         self.worker.finished.connect(self.finish_shutdown)
         self.voice.neural.finished.connect(self.finish_shutdown)
         self.reminder_timer = QTimer(self, interval=5000)
@@ -121,6 +138,31 @@ class JarvisApp(QApplication):
             self.show_chat()
         self.worker.start()
         QTimer.singleShot(250, self.check_reminders)
+
+    def check_service(self):
+        if self.closing or self.checking_service:
+            return
+        request = QNetworkRequest(QUrl(ENDPOINT + "/api/version"))
+        request.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.ManualRedirectPolicy,
+        )
+        request.setTransferTimeout(3000)
+        self.checking_service = True
+        self.health.get(request)
+
+    def health_result(self, reply):
+        self.checking_service = False
+        online = False
+        try:
+            if reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute) == 200:
+                info = json.loads(bytes(reply.read(4096)))
+                online = isinstance(info, dict) and bool(info.get("version"))
+        except ValueError:
+            pass
+        reply.deleteLater()
+        if not self.closing:
+            self.chat_panel.service_changed(online)
 
     def configure(self, config):
         self.config = config
@@ -240,6 +282,7 @@ class JarvisApp(QApplication):
         self.closing = True
         self.launcher.close()
         self.reminder_timer.stop()
+        self.health_timer.stop()
         self.voice.stop()
         self.voice.neural.shutdown()
         self.tray.hide()

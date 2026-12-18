@@ -86,6 +86,7 @@ class ChatPanel(QWidget):
         self.config = config
         self.state = "idle"
         self.monitoring = False
+        self.ollama_online = None
         self.document = ""
         self.attaching = False
         self.drag_offset = None
@@ -354,12 +355,19 @@ class ChatPanel(QWidget):
 
     def set_status(self, status):
         self.state = status
-        pretty = {"idle": "Ready", "loading": "Loading voice", "handsfree": "Listening"}.get(
-            status, status.capitalize()
-        )
+        pretty = {
+            "idle": {True: "Ollama online", False: "AI offline", None: "Idle"}[self.ollama_online],
+            "loading": "Loading voice",
+            "handsfree": "Listening",
+            "starting": "Starting AI",
+            "checking": "Checking AI",
+            "analyzing": "Reading screen",
+        }.get(status, status.capitalize())
         if status == "idle" and self.monitoring:
             pretty = "Wake mic on"
         color = COLORS.get(status, MINT)
+        if status == "idle" and self.ollama_online is False and not self.monitoring:
+            color = "#ffc080"
         self.status.setText("●  " + pretty)
         self.status.setStyleSheet(f"color:{color};font-size:12px;font-weight:500;")
         self.composer.hint.setText(
@@ -370,6 +378,9 @@ class ChatPanel(QWidget):
                 "loading": "Loading speech model…",
                 "transcribing": "Transcribing…",
                 "thinking": "Thinking…",
+                "starting": "Starting Ollama…",
+                "checking": "Checking vision…",
+                "analyzing": "Analyzing image…",
                 "speaking": "Esc to stop",
             }.get(status, "Hold to talk")
         )
@@ -377,6 +388,15 @@ class ChatPanel(QWidget):
 
     def wake_changed(self, active):
         self.monitoring = active
+        self.set_status(self.state)
+
+    def service_changed(self, online):
+        self.ollama_online = online
+        self.status.setToolTip(
+            "The local Ollama service is reachable."
+            if online
+            else "Ollama is offline. Jarvis will try to start it on the next AI request."
+        )
         self.set_status(self.state)
 
     def review(self, description, key):

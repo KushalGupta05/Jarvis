@@ -8,7 +8,7 @@ Jarvis is a floating Windows assistant that understands English and Hinglish. Ta
 
 ## Start Jarvis
 
-**Already installed?** Start Ollama, then double-click **run_jarvis.bat**. Click the floating waveform to reopen the panel. Right-click the tray icon to quit. For the terminal version, run **run_text.bat**.
+**Already installed?** Double-click **run_jarvis.bat**. Click the floating waveform to reopen the panel. Right-click the tray icon to quit. For the terminal version, run **run_text.bat**.
 
 **First install** needs Windows 10 or 11, 64-bit Python 3.11 or newer on PATH and [Ollama for Windows](https://ollama.com/download/windows). Start Ollama and run these commands in PowerShell from the project folder.
 
@@ -22,6 +22,8 @@ ollama pull qwen3.5:4b
 Setup creates a virtual environment and downloads the wake detector, two voices and MiniLM. The first dictation also downloads Whisper small if needed. Allow microphone access for desktop apps in Windows. For a smaller installation without speech input and neural speech, run `.\setup.bat --light`. The task list, reminders and system status work without Ollama.
 
 For an existing installation, rerun setup, pull both models and check **Settings → Ollama model**. Your saved configuration overrides new defaults. Jarvis connects to `127.0.0.1:11434`. Use `ollama list` to check the exact tags. The first request or a switch between models may take longer.
+
+The header checks the local service at launch, after requests and every 20 seconds. **Ollama online** means the service responded. When it is offline, the next model request tries to start the installed Windows `ollama.exe serve` on loopback with cloud features disabled and retries once. This applies to chat, screen questions and documents. The service can remain available after Jarvis exits. If Ollama is installed outside the usual Windows folders, start it manually. Jarvis never downloads missing Ollama models on its own.
 
 ## Try these commands
 
@@ -40,6 +42,7 @@ For an existing installation, rerun setup, pull both models and check **Settings
 | `Add task revise phir my tasks` | Shows both steps and waits for your approval |
 | `Search web for Python tutorials` | Sends a search query online and reads back results |
 | `Screen: What does this error mean?` | Asks to analyze one image of the primary screen locally |
+| `Analyze whats going on in my screen` | Recognizes a screen question without needing the prefix |
 | `Take a screenshot` | Asks to **save** a PNG under `screenshots/` |
 | `Pending actions` · `Help` | Lists outstanding reviews or command examples |
 
@@ -56,7 +59,7 @@ Keep Jarvis running for timely reminder notifications. Overdue reminders appear 
 
 - **Ctrl+O** or the paperclip opens a local PDF, DOCX, TXT or Markdown file. While the filename is visible, typed and spoken questions go to the document reader. Click the filename to detach. In the console, use `/attach "C:\Notes\report.pdf"`, then `Document: When is the deadline?` and `/detach`.
 - The reader extracts text and Word tables, selects up to six excerpts and lists their labels. Summaries sample long documents. Check the cited passages for important details. Use text-based PDFs up to 250 pages or run OCR first. Limits are 20 MB and 250,000 extracted characters.
-- Type a question and click the monitor or press **Ctrl+Shift+S**. Hide sensitive windows and confirm. Jarvis hides its panel, takes one primary-screen snapshot, and asks local Qwen3.5 for an explanation. This feature requires `qwen3.5:4b`.
+- Ask “What's going on in my screen?” or “Meri screen pe kya chal raha hai?” You can also type a question and click the monitor or press **Ctrl+Shift+S**. Hide sensitive windows and confirm once. Jarvis checks the local vision model, hides its panel and waveform, takes one primary-screen snapshot, and asks Qwen3.5 for an explanation. It skips capture if the model check fails. Install the model with `ollama pull qwen3.5:4b`.
 - Both readers answer in a separate mode with no action tools. Their inputs and answers stay out of saved chat history. The screen reader keeps the image in memory only. Answers remain visible until you clear the chat or exit.
 
 ### Review actions
@@ -96,3 +99,5 @@ Use the buttons or type `confirm action ABC123` or `cancel action ABC123` with t
 ```
 
 Tests run Qt offscreen using temporary databases and simulated model replies. Run `.\venv\Scripts\python.exe main.py` to see startup errors. For a local model check, run `.\venv\Scripts\python.exe test_llm.py`. To verify the hotkey without recording audio, run `.\venv\Scripts\python.exe test_keys.py`.
+
+For an end-to-end Windows vision check with the actual local model, run `.\venv\Scripts\python.exe check_vision.py`. This opens a temporary Jarvis session and a generated window with a random build number. The test types a screen question, verifies that approval precedes capture, restricts Windows capture to the generated window and checks the model's answer for the number and failure. Use a recent Pillow with the Windows `window` parameter.

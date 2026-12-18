@@ -5,6 +5,7 @@ import re
 from core import commands, vision
 from core.documents import Document
 from core.llm import LLMBrain
+from core.ollama_service import LocalModelError
 from core.plans import request_plan
 from core.shortcuts import match_shortcut
 from memory import injector
@@ -34,7 +35,8 @@ LOCAL = {
 
 
 class Assistant:
-    def __init__(self, config):
+    def __init__(self, config, *, status=None):
+        self.status = status
         self.document = None
         self.capture = vision.capture
         self.memory = ConversationMemory(config["memory"]["semantic"])
@@ -44,6 +46,8 @@ class Assistant:
     def configure(self, config):
         self.config = config
         self.llm = LLMBrain(config["llm"]["model"], config["llm"]["fallback_model"])
+        if self.status:
+            self.llm.status = self.status
         self.memory.semantic = config["memory"]["semantic"]
 
     def attach(self, path):
@@ -65,15 +69,7 @@ class Assistant:
             return self.router.pending.list()
         if command == "clear memory":
             return self.router.route("clear_memory", {})
-        if command.startswith("screen:") or command in {
-            "what's on my screen",
-            "explain my screen",
-            "screen samjhao",
-        }:
-            question = (
-                text.partition(":")[2].strip()
-                or "Describe the visible screen and suggest the next step."
-            )
+        if question := vision.question_for_screen(text):
             return vision.review(self.router.pending, self.llm, question, self.capture)
         if command.startswith("document:"):
             if not self.document:
@@ -124,6 +120,8 @@ class Assistant:
             answer = self.llm.generate_response(
                 text, self.router.tools, context, self.config["user"]
             )
+        except LocalModelError as exc:
+            return f"Could not run the local model. {exc}"
         except ConnectionError:
             return (
                 "I couldn't reach Ollama. Start it on this PC to use chat. "

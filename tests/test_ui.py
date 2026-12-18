@@ -254,6 +254,18 @@ class PanelTests(unittest.TestCase):
         self.panel.set_status("listening")
         self.assertIn("Release", self.panel.composer.hint.text())
 
+    def test_header_distinguishes_an_idle_ui_from_local_model_availability(self):
+        self.panel.service_changed(False)
+        self.assertIn("AI offline", self.panel.status.text())
+        self.panel.set_status("starting")
+        self.assertIn("Starting Ollama", self.panel.composer.hint.text())
+        self.panel.service_changed(True)
+        self.assertIn("Starting AI", self.panel.status.text())
+        self.panel.set_status("analyzing")
+        self.assertIn("Reading screen", self.panel.status.text())
+        self.panel.set_status("idle")
+        self.assertIn("Ollama online", self.panel.status.text())
+
     def test_wake_failure_does_not_break_keyboard_commands(self):
         worker = JarvisWorker(self.config)
         worker.wake_enabled.set()
