@@ -1,0 +1,17 @@
+# Copy to config.yaml to customize. All fields are optional.
+user:
+  name: ""
+  language: Hinglish
+llm:
+  model: qwen2.5
+  fallback_model: llama3.2
+tts:
+  enabled: false
+  voice: ""  # Empty selects the default Windows voice.
+stt:
+  model: small
+  hotkey: win+j
+memory:
+  enabled: true
+  semantic: false
+  watch: []  # Optional absolute paths to folders to watch for edits.

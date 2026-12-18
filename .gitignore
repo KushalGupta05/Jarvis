@@ -1,0 +1,37 @@
+# Private settings, local state and recordings
+/config.yaml
+.env*
+/data/
+/outputs/
+/screenshots/
+/work/
+/tmp_browser_profile/
+*.sqlite*
+*.db*
+*.wav
+*.mp3
+*.log
+*.pem
+*.key
+
+# Local planning notes, scratch files and exports
+/jarvis_prd.md
+/*.html
+/test_keys.py
+/test_llm.py
+
+# Development
+/venv/
+/.venv/
+__pycache__/
+*.py[cod]
+.idea/
+.vscode/
+.agents/
+.codex/
+.ruff_cache/
+.pytest_cache/
+.coverage
+/build/
+/dist/
+*.egg-info/
