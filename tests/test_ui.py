@@ -141,7 +141,10 @@ class PanelTests(unittest.TestCase):
         self.panel.settings.apply.click()
         save.assert_not_called()
         self.panel.settings.model.setText("my-model")
+        self.assertFalse(self.panel.settings.confirm_shortcuts.isChecked())
+        self.panel.settings.confirm_shortcuts.setChecked(True)
         self.panel.settings.apply.click()
+        self.assertTrue(self.panel.config["actions"]["confirm_shortcuts"])
         self.assertEqual(self.panel.config["llm"]["model"], "my-model")
         self.assertIs(self.panel.pages.currentWidget(), self.panel.chat)
         save.assert_called_once()
@@ -154,6 +157,28 @@ class PanelTests(unittest.TestCase):
         approve.click()
         self.assertEqual(len(spy), 1)
         self.assertEqual(spy[0][0], "Confirm action ABC234")
+
+    def test_answer_formatting_replay_and_literal_review(self):
+        source = "## Plan\n\nOpen **YouTube**."
+        replay = QSignalSpy(self.panel.read_requested)
+        self.panel.append_message("Jarvis", source)
+        self.app.processEvents()
+        shown = self.panel.findChild(MessageText).toPlainText()
+        self.assertIn("Open YouTube.", shown)
+        self.assertNotIn("**", shown)
+        read = next(
+            button
+            for button in self.panel.findChildren(QPushButton)
+            if button.accessibleName() == "Read this reply aloud"
+        )
+        read.click()
+        self.assertEqual(replay[0][0], source)
+        self.panel.review(source, "ABC234")
+        self.assertTrue(
+            any(
+                msg.toPlainText().startswith(source) for msg in self.panel.findChildren(MessageText)
+            )
+        )
 
     def test_compact_panel_shows_latest_review_after_wrapping(self):
         self.panel.setFixedSize(464, 542)

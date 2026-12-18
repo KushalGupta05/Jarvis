@@ -102,6 +102,7 @@ class JarvisApp(QApplication):
         self.chat_panel.config_changed.connect(self.configure)
         self.chat_panel.composer.mic_changed.connect(self.mic_changed)
         self.chat_panel.stop_speech.connect(self.voice.stop)
+        self.chat_panel.read_requested.connect(self.read_reply)
         self.voice.speaking.connect(self.speech_changed)
         self.voice.notice.connect(lambda msg: self.chat_panel.append_message("System", msg))
         self.worker.state_changed.connect(self.state_changed)
@@ -158,6 +159,10 @@ class JarvisApp(QApplication):
             return
         self.chat_panel.append_message(sender, text)
         if sender == "Jarvis" and self.config["tts"]["enabled"]:
+            self.read_reply(text)
+
+    def read_reply(self, text):
+        if not self.closing:
             self.voice.speak(text, self.config["tts"]["voice"])
 
     def mic_changed(self, pressed):

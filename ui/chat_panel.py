@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.config import save_config
+from core.replies import formatted_reply
 from tools.pending_actions import APPROVAL_SECONDS, parse_decision
 from ui.art import MINT, MUTED, Sphere, icon
 from ui.orb import COLORS
@@ -34,11 +35,24 @@ from ui.widgets import (
 
 
 class MessageText(QTextBrowser):
-    """Selectable plain text with automatic wrapping, including long paths."""
+    """Only assistant replies get formatting. Reviews always show literal arguments."""
 
-    def __init__(self, text):
+    def __init__(self, text, *, answer=False):
         super().__init__()
-        self.setPlainText(text)
+        self.setOpenLinks(False)
+        self.setOpenExternalLinks(False)
+        if answer and (html := formatted_reply(text)):
+            self.document().setDefaultStyleSheet("""
+                h1, h2, h3, h4, h5, h6 {font-size: 16px; color: #a6f1e2; margin: 6px 0;}
+                p, ul, ol {margin: 4px 0;}
+                li {margin-bottom: 4px;}
+                pre, code {font-family: Consolas; color: #cbdcff; background-color: #101824; white-space: pre-wrap;}
+                th, td {padding: 3px; text-align: left;}
+                th {color: #a6f1e2;}
+            """)
+            self.setHtml(html)
+        else:
+            self.setPlainText(text)
         self.setReadOnly(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -56,6 +70,7 @@ class ChatPanel(QWidget):
     document_selected = pyqtSignal(str)
     config_changed = pyqtSignal(object)
     stop_speech = pyqtSignal()
+    read_requested = pyqtSignal(str)
     quit_requested = pyqtSignal()
 
     def __init__(self, config, voices=()):
@@ -400,6 +415,10 @@ class ChatPanel(QWidget):
         heading.addWidget(title)
         heading.addStretch()
         heading.addWidget(label(datetime.now().strftime("%H:%M"), "small"))
+        if sender == "Jarvis":
+            read = tool("sound", "Read this reply aloud", size=26, glyph=15)
+            read.clicked.connect(lambda: self.read_requested.emit(text))
+            heading.addWidget(read)
         copy = tool("copy", "Copy message", size=26, glyph=14)
 
         def copy_message():
@@ -412,7 +431,7 @@ class ChatPanel(QWidget):
         copy.clicked.connect(copy_message)
         heading.addWidget(copy)
         column.addLayout(heading)
-        column.addWidget(MessageText(text))
+        column.addWidget(MessageText(text, answer=sender == "Jarvis"))
         if key:
             actions = QWidget()
             controls = QHBoxLayout(actions)

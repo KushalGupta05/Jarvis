@@ -1,14 +1,52 @@
 import ctypes
 import os
+import subprocess
 import time
 from datetime import datetime
+from pathlib import Path
 
 import psutil
 
 from core.config import ROOT
 
+# Only fixed installation paths qualify for instant launch. Never type an
+# unreviewed name into the Start menu or resolve it from the working directory.
+PROGRAMS = {
+    "chrome": [
+        (root, "Google/Chrome/Application/chrome.exe")
+        for root in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
+    ],
+    "calculator": [("SystemRoot", "System32/calc.exe")],
+    "notepad": [("SystemRoot", "System32/notepad.exe")],
+    "Visual Studio Code": [
+        ("LOCALAPPDATA", "Programs/Microsoft VS Code/Code.exe"),
+        ("ProgramFiles", "Microsoft VS Code/Code.exe"),
+    ],
+    "Spotify": [("APPDATA", "Spotify/Spotify.exe")],
+}
+
+
+def installed_app(name):
+    for root, relative in PROGRAMS.get(name, ()):
+        if base := os.environ.get(root):
+            path = Path(base) / relative
+            if path.is_absolute() and path.is_file():
+                return path
+    return None
+
+
+def launch_installed(path, url=None):
+    """Supply at most one generated web destination as a single argument."""
+    args = [str(path)]
+    if url:
+        args.append(url)
+    subprocess.Popen(args, shell=False)
+
 
 def open_app(name):
+    if path := installed_app(name):
+        launch_installed(path)
+        return f"Opened {name}."
     import pyautogui
 
     pyautogui.press("win")

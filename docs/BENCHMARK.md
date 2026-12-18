@@ -15,11 +15,13 @@ Each model answered the same 20 prompts twice. The first 12 helped refine the to
 
 The [scoring code](../benchmark.py) checks the requested action, exact parameter names and acceptable values, or an exact short text answer. We ranked by correct fraction and used median warm response time as a tiebreaker. Warm time covers the last 39 requests. Token rate uses Ollama's generation counters over all 40. These short tasks do not measure long-form writing, general reasoning or visual accuracy.
 
-- Both models proposed running Python to answer a simple code question and picked Spotify for “Agla gaana chalao”. Jarvis now routes the latter directly to a reviewed next-track action.
+- Both models proposed running Python to answer a simple code question and picked Spotify for “Agla gaana chalao”. Jarvis now routes the latter directly to a next-track shortcut.
 - Qwen3.5 also proposed Python for simple subtraction and returned a Hinglish time string the reminder tool could not parse. The app handles this particular reminder directly.
 - The initial English-only shopping rule marked “Grocery khareedna” wrong twice. The final rule credits both forms for either model. Rescoring the saved outputs raised Qwen3.5 from 30 to 32 and left Qwen3 unchanged.
 
 In separate local checks, Qwen3.5 identified the title and four buttons in the [sample panel](jarvis.png). Qwen3 found the time, day and room in synthetic meeting notes. Neither check accessed a live desktop or personal documents.
+
+The original benchmark did not include compound browser commands. In a follow-up, Qwen3 proposed only launching Chrome for all four English and Hinglish requests to launch Chrome and search YouTube. Jarvis now handles these phrases before model routing. [Shortcut regression tests](../tests/test_shortcuts.py) verify the exact destination and number of launches. The original model scores above are unchanged.
 
 ## Repeat the comparison
 

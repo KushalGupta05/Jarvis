@@ -6,9 +6,10 @@ from core import commands, vision
 from core.documents import Document
 from core.llm import LLMBrain
 from core.plans import request_plan
+from core.shortcuts import match_shortcut
 from memory import injector
 from memory.conversation import ConversationMemory
-from tools import ToolRouter, pc_control, reminders, web
+from tools import ToolRouter, pc_control, reminders
 from tools.pending_actions import parse_decision
 
 LOCAL = {
@@ -25,6 +26,7 @@ LOCAL = {
         "Try System status, Add task buy coffee, My tasks, Complete task 1, "
         "Remind me to stretch in 20 minutes, Kal subah 9 baje meeting yaad dilana, "
         "My reminders, or Pending actions.\n\n"
+        "Try 'Open Chrome and search YouTube for guitar lessons'. "
         "Connect up to five commands with 'then' or 'phir'. Use 'Screen: What is this error?' "
         "to review a screen capture. Use the paperclip or /attach in the console for documents."
     ),
@@ -81,21 +83,27 @@ class Assistant:
                 self.llm,
                 self.config["memory"]["semantic"],
             )
+        if shortcut := match_shortcut(text):
+            if self.config["actions"]["confirm_shortcuts"]:
+                return self.router.pending.request(shortcut.summary, shortcut.run)
+            return shortcut.run()
         if parts := commands.steps(text):
-            return request_plan(
-                self.router.pending, parts, lambda part: self._single(part, typed=typed)
-            )
-        return self._single(text, typed=typed)
 
-    def _single(self, text, *, typed=True):
+            def execute(part):
+                if action := match_shortcut(part):
+                    return action.run()
+                return self._single(part)
+
+            return request_plan(self.router.pending, parts, execute)
+        return self._single(text)
+
+    def _single(self, text):
         normalized = commands.normalize(text)
         command = commands.ALIASES.get(normalized.casefold(), normalized.casefold())
         if name := commands.app_to_open(normalized):
             return self.router.route("open_app", {"name": name})
         if command in {"screenshot", "take a screenshot", "take screenshot"}:
             return self.router.route("take_screenshot", {})
-        if command in commands.MEDIA:
-            return self.router.route(commands.MEDIA[command], {})
         if command in LOCAL:
             return LOCAL[command]()
         if match := re.fullmatch(
@@ -110,11 +118,6 @@ class Assistant:
             return self.router.route("delete_reminder", {"reminder_id": match[1]})
         if reminder := commands.reminder(text):
             return reminders.set_reminder(*reminder)
-        if match := re.fullmatch(r"search (?:the )?web(?: for)?\s+(.+)", text, re.IGNORECASE):
-            if not typed:
-                return self.router.route("web_search", {"query": match[1]})
-            return web.web_search(match[1])
-
         remember = self.config["memory"]["enabled"]
         context = injector.build_memory_context(self.memory, text) if remember else ""
         try:

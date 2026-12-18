@@ -46,14 +46,16 @@ class CommandTests(IsolatedTest):
         self.assertFalse(reminders.active_reminders())
 
     def test_offline_shortcuts_and_approval(self):
+        self.config["actions"]["confirm_shortcuts"] = True
         action = self.agent.reply("Chrome kholo")
         self.assertIsInstance(action, Approval)
-        self.assertIn("chrome", action.description)
+        self.assertIn("Chrome", action.description)
         self.agent.reply("Task add karo Fill form")
         self.assertIn("Fill form", self.agent.reply("mere tasks dikhao"))
         self.agent.llm._chat.assert_not_called()
 
     def test_next_song_shortcut_requests_review(self):
+        self.config["actions"]["confirm_shortcuts"] = True
         for phrase in ("Agla gaana chalao", "अगला गाना चलाओ"):
             result = self.agent.reply(phrase, typed=False)
             self.assertIsInstance(result, Approval)
@@ -133,6 +135,7 @@ class CommandTests(IsolatedTest):
         self.assertFalse(self.agent.memory.get_recent_context("dashboard"))
 
     def test_voice_web_search_needs_review(self):
+        self.config["actions"]["confirm_shortcuts"] = True
         with patch("tools.web.web_search") as search:
             review = self.agent.reply("Search web for a test", typed=False)
             self.assertIsInstance(review, Approval)

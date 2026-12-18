@@ -75,6 +75,7 @@ class Settings(QWidget):
         self.wake = QCheckBox("Listen for “Hey Jarvis”")
         self.semantic = QCheckBox("Find related conversations and passages")
         self.autorun = QCheckBox("Start in the tray when I sign in to Windows")
+        self.confirm_shortcuts = QCheckBox("Ask before app, search and media shortcuts")
         body.addWidget(self.speech)
         body.addWidget(self.wake)
         privacy = label(
@@ -84,6 +85,14 @@ class Settings(QWidget):
         privacy.setWordWrap(True)
         body.addWidget(privacy)
         body.addWidget(self.autorun)
+        body.addWidget(self.confirm_shortcuts)
+        shortcuts_hint = label(
+            "When off, explicit shortcuts run immediately, including spoken searches. "
+            "File changes, code and screen capture still require review.",
+            "small",
+        )
+        shortcuts_hint.setWordWrap(True)
+        body.addWidget(shortcuts_hint)
         body.addWidget(self.memory)
         body.addWidget(self.semantic)
         hint = label(
@@ -111,6 +120,7 @@ class Settings(QWidget):
         self.voice.setCurrentIndex(index if index >= 0 else self.voice.findData(""))
         self.wake.setChecked(config["stt"]["wake_word"])
         self.semantic.setChecked(config["memory"]["semantic"])
+        self.confirm_shortcuts.setChecked(config["actions"]["confirm_shortcuts"])
         try:
             self.autorun.setChecked(startup.enabled())
             self.autorun.setEnabled(True)
@@ -136,6 +146,7 @@ class Settings(QWidget):
         config["tts"].update(enabled=self.speech.isChecked(), voice=self.voice.currentData())
         config["memory"]["enabled"] = self.memory.isChecked()
         config["memory"]["semantic"] = self.semantic.isChecked()
+        config["actions"]["confirm_shortcuts"] = self.confirm_shortcuts.isChecked()
         try:
             validate_model(model)
             before = self.autorun.isEnabled() and startup.enabled()

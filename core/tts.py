@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject, QThread, pyqtSignal
 from PyQt6.QtTextToSpeech import QTextToSpeech
 
 from core.config import ROOT
+from core.replies import spoken_reply
 
 VOICES = {"en": "en_US-ryan-medium", "hi": "hi_IN-rohan-medium"}
 
@@ -52,19 +53,25 @@ class SpeechThread(QThread):
                     language = "hi" if re.search(r"[\u0900-\u097f]", text) else "en"
                 if language not in voices:
                     voices[language] = load_voice(language)
-                for chunk in voices[language].synthesize(text):
-                    if cancelled.is_set():
-                        break
-                    with sd.OutputStream(
-                        samplerate=chunk.sample_rate, channels=1, dtype="float32"
-                    ) as stream:
+                voice = voices[language]
+                if cancelled.is_set():
+                    continue
+                # Keep one audio stream for the whole reply. Reopening the device on
+                # every sentence introduced gaps and clipped the start of words.
+                with sd.OutputStream(
+                    samplerate=voice.config.sample_rate, channels=1, dtype="float32"
+                ) as stream:
+                    for chunk in voice.synthesize(text):
+                        if cancelled.is_set():
+                            stream.abort()
+                            break
                         for start in range(0, len(chunk.audio_float_array), 1024):
                             if cancelled.is_set():
                                 stream.abort()
                                 break
                             stream.write(chunk.audio_float_array[start : start + 1024])
-                    if cancelled.is_set():
-                        break
+                        if cancelled.is_set():
+                            break
             except Exception as exc:
                 if not cancelled.is_set():
                     self.failed.emit(serial, str(exc))
@@ -110,7 +117,9 @@ class TextToSpeech(QObject):
 
     def speak(self, text, voice):
         self.stop()
-        self.last_text = text[:1200]
+        self.last_text = spoken_reply(text)
+        if not self.last_text:
+            return
         if voice in {"piper:auto", "piper:en", "piper:hi"}:
             self.speaking.emit(True)
             self.neural.say(self.serial, self.last_text, voice)

@@ -32,9 +32,13 @@ For an existing installation, rerun setup, pull both models and check **Settings
 | `Remind me to stretch in 20 minutes` | Schedules a reminder using local time |
 | `Kal subah 9 baje meeting yaad dilana` | Schedules a meeting reminder for tomorrow at 9 AM |
 | `Mere reminders dikhao` · `Delete reminder 1` | Lists reminders or asks before removing one |
-| `Chrome kholo` · `Agla gaana chalao` | Asks to open Chrome or skip a track |
+| `Chrome kholo` · `Agla gaana chalao` | Opens Chrome or skips a track immediately |
+| `Open Chrome and search YouTube` | Opens YouTube directly in Chrome |
+| `Open Chrome and search YouTube for guitar lessons` | Opens the YouTube results page in one step |
+| `Chrome kholo aur YouTube pe Arijit Singh search karo` | Opens the requested search in Chrome |
+| `Open Chrome and search for YouTube` | Shows Google results for YouTube in Chrome |
 | `Add task revise phir my tasks` | Shows both steps and waits for your approval |
-| `Search web for Python tutorials` | Sends a search query online. Spoken searches require review |
+| `Search web for Python tutorials` | Sends a search query online and reads back results |
 | `Screen: What does this error mean?` | Asks to analyze one image of the primary screen locally |
 | `Take a screenshot` | Asks to **save** a PNG under `screenshots/` |
 | `Pending actions` · `Help` | Lists outstanding reviews or command examples |
@@ -46,6 +50,7 @@ Keep Jarvis running for timely reminder notifications. Overdue reminders appear 
 - Hold the microphone button or **Win+J**, then release to send. Manual recording stops at 60 seconds. If Windows intercepts the shortcut, choose **Ctrl+Space** or **Off**.
 - For hands-free use, enable **Settings → Listen for “Hey Jarvis”** and save. This is off by default. When you see **Wake mic on**, say “Hey Jarvis”, pause until **Listening** appears, then speak. A brief silence sends the command. Jarvis stops after five seconds without speech or 20 seconds total. Detection pauses during replies and requests. Check transcribed names and times before relying on them.
 - The speaker button toggles spoken replies. **Piper · Auto** uses Rohan for Devanagari text and Ryan for Latin text, including Romanized Hindi. Select a fixed voice or a Windows voice in Settings. Press **Esc** to stop playback.
+- Use the small speaker beside any Jarvis response to read just that reply. Speech skips Markdown markers, divider lines, URLs and fenced code. Table rows include their column labels. Copy preserves the original Markdown.
 
 ### Ask about a document or the screen
 
@@ -55,6 +60,10 @@ Keep Jarvis running for timely reminder notifications. Overdue reminders appear 
 - Both readers answer in a separate mode with no action tools. Their inputs and answers stay out of saved chat history. The screen reader keeps the image in memory only. Answers remain visible until you clear the chat or exit.
 
 ### Review actions
+
+Explicit app, media and search shortcuts run without confirmation for both typing and speech. Internet searches send the requested terms to the search provider. Enable **Settings → Ask before app, search and media shortcuts** to review them first. A combined Chrome search uses one browser launch and at most one prompt.
+
+Instant launches use known install locations for Chrome, Notepad, Calculator, VS Code and Spotify. An explicit Chrome request uses Chrome. Standalone YouTube and Google shortcuts use the default browser. Model-selected app launches, arbitrary URLs, file tools, screen capture and code still require approval.
 
 Join two to five commands using `then` or `phir`. Review the plan first. Jarvis asks again before sensitive steps such as app control, file operations, web tools, code execution and memory clearing. Check the arguments before selecting **Confirm**. Approvals expire after five minutes, work once and disappear on exit. Cancelling stops subsequent steps. Earlier changes remain. Removing a directory requires two approvals.
 
