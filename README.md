@@ -45,6 +45,7 @@ The speaker button reads replies using an installed Windows voice. Speech output
 | `Remind me to call home tomorrow at 9am` | Schedule a local reminder |
 | `My reminders` · `Delete reminder 1` | Review reminders or request removal |
 | `Search web for Python tutorials` | Send the query to web search |
+| `Take a screenshot` | Review the request before capturing your screen |
 | `Pending actions` | List unexpired approvals |
 | `Help` | Show local command examples |
 
@@ -85,3 +86,5 @@ Jarvis displays the requested tool and its arguments before running code, access
 ```
 
 Tests run Qt offscreen, create isolated databases and use simulated model replies. To see startup errors from the desktop app, run `.\venv\Scripts\python.exe main.py` in PowerShell.
+
+Two optional checks run only when launched directly. Run `.\venv\Scripts\python.exe test_keys.py` to check the shortcut without recording. Run `.\venv\Scripts\python.exe test_llm.py` to see how the installed model handles an app-launch request without executing it.

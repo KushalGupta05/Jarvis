@@ -6,6 +6,7 @@ from core.llm import LLMBrain
 from memory import injector
 from memory.conversation import ConversationMemory
 from tools import ToolRouter, pc_control, reminders, web
+from tools.pending_actions import parse_decision
 
 LOCAL = {
     "system status": pc_control.get_system_status,
@@ -40,13 +41,10 @@ class Assistant:
         if not text:
             raise ValueError("Enter a message.")
         command = text.casefold().rstrip("?.!")
-        match = re.fullmatch(
-            r"(confirm|approve|proceed with|cancel|abort) action ([0-9a-f]{6})", command
-        )
-        if match:
+        if decision := parse_decision(text):
             if not typed:
                 return "Please use the buttons or type the action ID to review this request."
-            return self.router.pending.resolve(match[2], match[1] not in {"cancel", "abort"})
+            return self.router.pending.resolve(*decision)
         if command in {"pending actions", "list pending actions", "what is pending"}:
             return self.router.pending.list()
         if command == "clear memory":

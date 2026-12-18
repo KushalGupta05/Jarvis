@@ -17,8 +17,6 @@
 # Local planning notes, scratch files and exports
 /jarvis_prd.md
 /*.html
-/test_keys.py
-/test_llm.py
 
 # Development
 /venv/

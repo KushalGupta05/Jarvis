@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.config import save_config
+from tools.pending_actions import APPROVAL_SECONDS, parse_decision
 from ui.art import MINT, MUTED, Sphere, icon
 from ui.orb import COLORS
 from ui.pages import Planner, Settings
@@ -117,6 +118,8 @@ class ChatPanel(QWidget):
         feed_layout = QVBoxLayout(feed)
         feed_layout.setContentsMargins(0, 16, 0, 0)
         self.scroll, self.entries = scroll_area()
+        # Wrapped text can resize a card after the next event loop tick.
+        self.scroll.verticalScrollBar().rangeChanged.connect(self.scroll_down)
         feed_layout.addWidget(self.scroll)
         self.thread.addWidget(feed)
         chat.addWidget(self.thread, 1)
@@ -277,6 +280,8 @@ class ChatPanel(QWidget):
     def submit(self, text):
         self.go_back()
         self.stop_speech.emit()
+        if decision := parse_decision(text):
+            self.disable_review(decision[0])
         self.append_message("You", text)
         self.message_submitted.emit(text)
 
@@ -303,10 +308,12 @@ class ChatPanel(QWidget):
             "Review action", f"{description}\n\nID {key}  ·  Expires in 5 minutes", key
         )
 
-    def resolve(self, key, approve):
+    def disable_review(self, key):
         row = self.reviews.pop(key, None)
         if row:
             row.setEnabled(False)
+
+    def resolve(self, key, approve):
         self.submit(f"{'Confirm' if approve else 'Cancel'} action {key}")
 
     def append_message(self, sender, text, key=None):
@@ -350,6 +357,9 @@ class ChatPanel(QWidget):
             controls.addWidget(button("Confirm", lambda: self.resolve(key, True), "primary"))
             column.addWidget(actions)
             self.reviews[key] = actions
+            expiry = QTimer(actions, singleShot=True)
+            expiry.timeout.connect(lambda: self.disable_review(key))
+            expiry.start(APPROVAL_SECONDS * 1000)
         self.entries.addWidget(outer)
         if self.entries.count() > 60:
             old = self.entries.takeAt(0).widget()

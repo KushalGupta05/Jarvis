@@ -101,6 +101,19 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(len(spy), 1)
         self.assertEqual(spy[0][0], "Confirm action ABC234")
 
+    def test_compact_panel_shows_latest_review_after_wrapping(self):
+        self.panel.setFixedSize(464, 542)
+        self.panel.append_message("Jarvis", "A long response. " * 120)
+        self.panel.review("Review this action", "ABC234")
+        for _ in range(5):
+            self.app.processEvents()
+        bar = self.panel.scroll.verticalScrollBar()
+        self.assertGreater(bar.maximum(), 0)
+        self.assertEqual(bar.value(), bar.maximum())
+        row = self.panel.reviews["ABC234"]
+        self.panel.submit("cancel action abc234")
+        self.assertFalse(row.isEnabled())
+
     def test_worker_handles_offline_command_then_stops(self):
         worker = JarvisWorker(self.config)
         replies = QSignalSpy(worker.message_generated)

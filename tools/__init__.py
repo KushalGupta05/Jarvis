@@ -71,7 +71,10 @@ class ToolRouter:
             elif not isinstance(value, str) or (key != "content" and not value.strip()):
                 raise ValueError(f"Enter a value for {key}.")
             if key in {"path", "src", "dst", "start_path"}:
-                value = str(Path(value).expanduser().absolute())
+                target = Path(value).expanduser().absolute()
+                if target.drive.startswith("\\\\"):
+                    raise ValueError("Choose a local path for file operations.")
+                value = str(target)
             params[key] = value
 
         if function in IMMEDIATE:
@@ -86,8 +89,18 @@ class ToolRouter:
             title = "Overwrite this file with the following content?"
         details = "\n".join(f"{k} = {json.dumps(v, ensure_ascii=False)}" for k, v in params.items())
         description = f"{title}\n{details}".rstrip()
+        snapshots = {}
+        if name in {"create_file", "move_file", "delete_file"}:
+            snapshots = {
+                path: file_manager.file_state(path)
+                for key, path in params.items()
+                if key in {"path", "src", "dst"}
+            }
 
         def perform():
+            for path, original in snapshots.items():
+                if file_manager.file_state(path) != original:
+                    return f"{path} changed during review. Request the action again."
             return function(**params)
 
         if name == "delete_file" and Path(params["path"]).is_dir():

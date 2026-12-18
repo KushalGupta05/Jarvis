@@ -3,6 +3,23 @@ import shutil
 from pathlib import Path
 
 
+def file_state(path):
+    """Detect a changed target while a user is reviewing a file operation."""
+    target = Path(path)
+    try:
+        stat = target.lstat()
+    except FileNotFoundError:
+        return None
+    return (
+        stat.st_dev,
+        stat.st_ino,
+        stat.st_mode,
+        stat.st_size,
+        stat.st_mtime_ns,
+        target.resolve(),
+    )
+
+
 def list_files(path):
     entries = sorted(os.listdir(path), key=str.casefold)
     return f"Files in {path}:\n" + "\n".join(entries[:50])

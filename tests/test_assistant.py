@@ -174,6 +174,19 @@ class AssistantTests(IsolatedTest):
         self.agent.reply(f"confirm action {action.action_id}")
         self.assertEqual(path.read_text(), "new")
 
+    def test_does_not_overwrite_a_newly_created_target(self):
+        path = self.folder / "project.txt"
+        action = self.router.route("create_file", {"path": str(path), "content": "draft"})
+        path.write_text("unsaved work")
+        reply = self.agent.reply(f"confirm action {action.action_id}")
+        self.assertIn("changed during review", reply)
+        self.assertEqual(path.read_text(), "unsaved work")
+
+    def test_local_screenshot_shortcut_requires_approval(self):
+        action = self.agent.reply("Take a screenshot")
+        self.assertIsInstance(action, Approval)
+        self.agent.llm._chat.assert_not_called()
+
     def test_url_protocol_restrictions(self):
         for value in ("file:///somefile", "javascript:alert(1)", "https://a:b@example.org"):
             with self.assertRaises(ValueError):

@@ -2,6 +2,7 @@ from copy import deepcopy
 from datetime import datetime
 
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -15,8 +16,16 @@ from PyQt6.QtWidgets import (
 
 from core.config import save_config
 from tools import reminders
-from ui.art import MINT
+from ui.art import MINT, icon
 from ui.widgets import button, clear_layout, label, scroll_area, tool
+
+
+class Choice(QComboBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        icon("down").paint(painter, self.width() - 26, (self.height() - 18) // 2, 18, 18)
+        painter.end()
 
 
 class Settings(QWidget):
@@ -36,11 +45,11 @@ class Settings(QWidget):
         self.name.setPlaceholderText("Optional")
         self.model = QLineEdit()
         self.language = QLineEdit()
-        self.voice = QComboBox()
+        self.voice = Choice()
         self.voice.addItem("Windows default", "")
         for name in voices:
             self.voice.addItem(name, name)
-        self.hotkey = QComboBox()
+        self.hotkey = Choice()
         for name in ("Win+J", "Ctrl+Space", "Off"):
             self.hotkey.addItem(name, name.lower())
         for title, control in (

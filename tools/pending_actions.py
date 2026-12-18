@@ -1,9 +1,22 @@
 """Short-lived, single-use approvals. This API is never registered as an LLM tool."""
 
+import re
 import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+
+APPROVAL_SECONDS = 300
+
+
+def parse_decision(text):
+    match = re.fullmatch(
+        r"(confirm|approve|proceed with|cancel|abort) action ([0-9a-f]{6})",
+        text.strip().casefold().rstrip("?.!"),
+    )
+    if match:
+        return match[2].upper(), match[1] not in {"cancel", "abort"}
+    return None
 
 
 @dataclass
@@ -26,7 +39,9 @@ class PendingActions:
 
     def _expire(self):
         now = time.monotonic()
-        self.actions = {key: item for key, item in self.actions.items() if now - item.created < 300}
+        self.actions = {
+            key: item for key, item in self.actions.items() if now - item.created < APPROVAL_SECONDS
+        }
 
     def request(self, description, callback):
         self._expire()
