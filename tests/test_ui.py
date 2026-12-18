@@ -217,11 +217,13 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(detached[0][0], "")
         self.assertFalse(self.panel.composer.source.isVisible())
 
-    def test_screen_button_sends_question_for_review(self):
+    def test_screen_button_submits_question_directly(self):
         submitted = QSignalSpy(self.panel.message_submitted)
         self.panel.input_box.setPlainText("Find the warning")
         self.panel.composer.screen.click()
         self.assertEqual(submitted[0][0], "Screen: Find the warning")
+        self.panel.composer.screen.click()
+        self.assertEqual(submitted[1][0], "Screen: Explain what is on my screen.")
 
     @patch("ui.pages.startup.enabled", side_effect=PermissionError("disabled"))
     @patch("ui.pages.save_config")

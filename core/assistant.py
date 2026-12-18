@@ -29,7 +29,7 @@ LOCAL = {
         "My reminders, or Pending actions.\n\n"
         "Try 'Open Chrome and search YouTube for guitar lessons'. "
         "Connect up to five commands with 'then' or 'phir'. Use 'Screen: What is this error?' "
-        "to review a screen capture. Use the paperclip or /attach in the console for documents."
+        "to analyze your screen immediately. Use the paperclip or /attach in the console for documents."
     ),
 }
 
@@ -70,7 +70,7 @@ class Assistant:
         if command == "clear memory":
             return self.router.route("clear_memory", {})
         if question := vision.question_for_screen(text):
-            return vision.review(self.router.pending, self.llm, question, self.capture)
+            return vision.analyze(self.llm, question, self.capture)
         if command.startswith("document:"):
             if not self.document:
                 return "Attach a document first."

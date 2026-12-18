@@ -8,15 +8,15 @@ from core import ollama_service, vision
 from core.llm import VISION_MODEL, LLMBrain
 from core.ollama_service import LocalModelError
 from tests.test_assistant import IsolatedTest
-from tools.pending_actions import Approval
 
 QUESTION = "analyze whats going on in my screen"
 
 
 class VisionRoutingTests(IsolatedTest):
-    def test_natural_questions_bypass_chat_before_approval(self):
-        self.agent.capture = MagicMock()
+    def test_natural_questions_bypass_chat_and_approval(self):
+        self.agent.capture = MagicMock(return_value=b"image")
         self.agent.llm.prepare_vision = MagicMock()
+        self.agent.llm.read_only = MagicMock(return_value="A window.")
         for question in (
             QUESTION,
             "Analyse what's going on on my screen?",
@@ -34,14 +34,17 @@ class VisionRoutingTests(IsolatedTest):
             "Meri screen pe kya chal raha hai?",
             "मेरी स्क्रीन पर क्या चल रहा है?",
         ):
-            with self.subTest(question=question):
-                action = self.agent.reply(question, typed=False)
-                self.assertIsInstance(action, Approval)
-                self.assertIn(question, action.description)
-                self.agent.reply("Cancel action " + action.action_id)
+            for typed in (True, False):
+                with self.subTest(question=question, typed=typed):
+                    self.agent.capture.reset_mock()
+                    self.agent.llm.prepare_vision.reset_mock()
+                    self.agent.llm.read_only.reset_mock()
+                    self.assertEqual(self.agent.reply(question, typed=typed), "A window.")
+                    self.agent.llm.prepare_vision.assert_called_once_with()
+                    self.agent.capture.assert_called_once_with()
+                    self.agent.llm.read_only.assert_called_once_with(question, image=b"image")
+                    self.assertFalse(self.router.pending.actions)
         self.agent.llm._chat.assert_not_called()
-        self.agent.llm.prepare_vision.assert_not_called()
-        self.agent.capture.assert_not_called()
 
     def test_routing_does_not_replace_other_requests(self):
         for phrase in (
@@ -66,8 +69,7 @@ class VisionRoutingTests(IsolatedTest):
                 self.agent.llm.client = MagicMock()
                 self.agent.llm.client.show.side_effect = error
                 with patch("core.ollama_service.start_local"):
-                    review = self.agent.reply(QUESTION)
-                    message = self.agent.reply("Confirm action " + review.action_id)
+                    message = self.agent.reply(QUESTION)
                 self.assertIn("No snapshot", message)
                 if isinstance(error, ResponseError):
                     self.assertIn("ollama pull " + VISION_MODEL, message)
@@ -79,9 +81,8 @@ class VisionRoutingTests(IsolatedTest):
         client = self.agent.llm.client = MagicMock()
         client.show.side_effect = [ConnectTimeout("timed out"), MagicMock(capabilities=["vision"])]
         client.chat.return_value = {"message": {"content": "Example window."}}
-        action = self.agent.reply(QUESTION)
         with patch("core.ollama_service.start_local") as launch:
-            answer = self.agent.reply("Confirm action " + action.action_id)
+            answer = self.agent.reply(QUESTION)
         self.assertEqual(answer, "Example window.")
         self.agent.capture.assert_called_once_with()
         self.agent.llm._chat.assert_not_called()
@@ -99,9 +100,8 @@ class VisionRoutingTests(IsolatedTest):
         client.show.return_value.capabilities = ["vision"]
         client.chat.side_effect = [ConnectionError(), {"message": {"content": "View"}}]
         self.agent.capture = MagicMock(return_value=b"once")
-        review = self.agent.reply(QUESTION)
         with patch("core.ollama_service.start_local") as launch:
-            self.assertEqual(self.agent.reply("confirm action " + review.action_id), "View")
+            self.assertEqual(self.agent.reply(QUESTION), "View")
         launch.assert_called_once_with()
         self.agent.capture.assert_called_once_with()
         self.assertEqual(client.chat.call_args_list[0], client.chat.call_args_list[1])

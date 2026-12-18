@@ -88,7 +88,7 @@ class Settings(QWidget):
         body.addWidget(self.confirm_shortcuts)
         shortcuts_hint = label(
             "When off, explicit shortcuts run immediately, including spoken searches. "
-            "File changes, code and screen capture still require review.",
+            "File changes, code and saving screenshots still require review.",
             "small",
         )
         shortcuts_hint.setWordWrap(True)

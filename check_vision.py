@@ -10,7 +10,7 @@ from unittest.mock import patch
 from PIL import ImageGrab
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QSignalSpy, QTest
-from PyQt6.QtWidgets import QLabel, QPushButton
+from PyQt6.QtWidgets import QLabel
 
 from core.config import DEFAULTS
 from memory import database
@@ -59,18 +59,13 @@ def main():
 
         try:
             with patch.object(ImageGrab, "grab", side_effect=only_test_window) as capture:
-                QTest.keyClicks(panel.input_box, "analyze whats going on in my screen")
-                QTest.keyClick(panel.input_box, Qt.Key.Key_Return)
+                QTest.mouseClick(panel.composer.screen, Qt.MouseButton.LeftButton)
                 if not finished:
-                    finished.wait(5000)
-                if len(requests) != 1 or messages or capture.called:
-                    raise RuntimeError("Expected a review before any screen access.")
-                row = panel.reviews[requests[0][1]]
-                confirm = next(b for b in row.findChildren(QPushButton) if b.text() == "Confirm")
-                QTest.mouseClick(confirm, Qt.MouseButton.LeftButton)
-                if len(finished) < 2:
                     finished.wait(200000)
                 QTest.qWait(150)
+                print("Review prompts", len(requests))
+                if requests or panel.reviews or worker.assistant.router.pending.actions:
+                    raise RuntimeError("A screen question unexpectedly asked for approval.")
                 print("Worker states", [item[0] for item in states])
                 print("Expected build", number, "captures", capture.call_count)
                 print("Model reply", ascii(list(messages)))

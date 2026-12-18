@@ -41,7 +41,7 @@ The header checks the local service at launch, after requests and every 20 secon
 | `Open Chrome and search for YouTube` | Shows Google results for YouTube in Chrome |
 | `Add task revise phir my tasks` | Shows both steps and waits for your approval |
 | `Search web for Python tutorials` | Sends a search query online and reads back results |
-| `Screen: What does this error mean?` | Asks to analyze one image of the primary screen locally |
+| `Screen: What does this error mean?` | Analyzes one image of the primary screen locally without a confirmation prompt |
 | `Analyze whats going on in my screen` | Recognizes a screen question without needing the prefix |
 | `Take a screenshot` | Asks to **save** a PNG under `screenshots/` |
 | `Pending actions` · `Help` | Lists outstanding reviews or command examples |
@@ -59,14 +59,14 @@ Keep Jarvis running for timely reminder notifications. Overdue reminders appear 
 
 - **Ctrl+O** or the paperclip opens a local PDF, DOCX, TXT or Markdown file. While the filename is visible, typed and spoken questions go to the document reader. Click the filename to detach. In the console, use `/attach "C:\Notes\report.pdf"`, then `Document: When is the deadline?` and `/detach`.
 - The reader extracts text and Word tables, selects up to six excerpts and lists their labels. Summaries sample long documents. Check the cited passages for important details. Use text-based PDFs up to 250 pages or run OCR first. Limits are 20 MB and 250,000 extracted characters.
-- Ask “What's going on in my screen?” or “Meri screen pe kya chal raha hai?” You can also type a question and click the monitor or press **Ctrl+Shift+S**. Hide sensitive windows and confirm once. Jarvis checks the local vision model, hides its panel and waveform, takes one primary-screen snapshot, and asks Qwen3.5 for an explanation. It skips capture if the model check fails. Install the model with `ollama pull qwen3.5:4b`.
+- Hide sensitive windows before asking “What's going on in my screen?” or “Meri screen pe kya chal raha hai?” You can also click the monitor or press **Ctrl+Shift+S**. Each screen question, typed or spoken, starts analysis without a confirmation prompt. Jarvis checks the local vision model, hides its panel and waveform, takes one primary-screen snapshot, and asks Qwen3.5 for an explanation. It skips capture if the model check fails. Install the model with `ollama pull qwen3.5:4b`.
 - Both readers answer in a separate mode with no action tools. Their inputs and answers stay out of saved chat history. The screen reader keeps the image in memory only. Answers remain visible until you clear the chat or exit.
 
 ### Review actions
 
 Explicit app, media and search shortcuts run without confirmation for both typing and speech. Internet searches send the requested terms to the search provider. Enable **Settings → Ask before app, search and media shortcuts** to review them first. A combined Chrome search uses one browser launch and at most one prompt.
 
-Instant launches use known install locations for Chrome, Notepad, Calculator, VS Code and Spotify. An explicit Chrome request uses Chrome. Standalone YouTube and Google shortcuts use the default browser. Model-selected app launches, arbitrary URLs, file tools, screen capture and code still require approval.
+Instant launches use known install locations for Chrome, Notepad, Calculator, VS Code and Spotify. An explicit Chrome request uses Chrome. Standalone YouTube and Google shortcuts use the default browser. Model-selected app launches, arbitrary URLs, file tools, saving screenshots and code still require approval.
 
 Join two to five commands using `then` or `phir`. Review the plan first. Jarvis asks again before sensitive steps such as app control, file operations, web tools, code execution and memory clearing. Check the arguments before selecting **Confirm**. Approvals expire after five minutes, work once and disappear on exit. Cancelling stops subsequent steps. Earlier changes remain. Removing a directory requires two approvals.
 
@@ -100,4 +100,4 @@ Use the buttons or type `confirm action ABC123` or `cancel action ABC123` with t
 
 Tests run Qt offscreen using temporary databases and simulated model replies. Run `.\venv\Scripts\python.exe main.py` to see startup errors. For a local model check, run `.\venv\Scripts\python.exe test_llm.py`. To verify the hotkey without recording audio, run `.\venv\Scripts\python.exe test_keys.py`.
 
-For an end-to-end Windows vision check with the actual local model, run `.\venv\Scripts\python.exe check_vision.py`. This opens a temporary Jarvis session and a generated window with a random build number. The test types a screen question, verifies that approval precedes capture, restricts Windows capture to the generated window and checks the model's answer for the number and failure. Use a recent Pillow with the Windows `window` parameter.
+For an end-to-end Windows vision check with the actual local model, run `.\venv\Scripts\python.exe check_vision.py`. This opens a temporary Jarvis session and a generated window with a random build number. The test clicks the monitor button, verifies a single capture without a prompt, restricts Windows capture to the generated window and checks the model's answer for the number and failure. Use a recent Pillow with the Windows `window` parameter.

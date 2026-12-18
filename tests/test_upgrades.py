@@ -122,19 +122,19 @@ class CommandTests(IsolatedTest):
         self.assertIn("First", self.agent.reply("confirm action " + plan.action_id))
         self.assertEqual(len(reminders.open_todos()), 1)
 
-    def test_voice_cannot_confirm_screen(self):
+    def test_screen_button_prompt_reads_once_even_with_shortcut_reviews(self):
+        self.config["actions"]["confirm_shortcuts"] = True
         self.agent.llm.prepare_vision = MagicMock()
         self.agent.capture = MagicMock(return_value=b"image")
         self.agent.llm.read_only = MagicMock(return_value="A dashboard")
-        plan = self.agent.reply("Screen: What is this?")
-        self.agent.capture.assert_not_called()
-        self.agent.reply("confirm action " + plan.action_id, typed=False)
-        self.agent.capture.assert_not_called()
-        self.agent.llm.prepare_vision.assert_not_called()
-        answer = self.agent.reply("confirm action " + plan.action_id)
+        answer = self.agent.reply("Screen: Explain what is on my screen.")
+        self.agent.capture.assert_called_once_with()
+        self.assertFalse(self.router.pending.actions)
         self.agent.llm.prepare_vision.assert_called_once_with()
         self.assertEqual(answer, "A dashboard")
-        self.agent.llm.read_only.assert_called_once_with("What is this?", image=b"image")
+        self.agent.llm.read_only.assert_called_once_with(
+            "Explain what is on my screen.", image=b"image"
+        )
         self.assertFalse(self.agent.memory.get_recent_context("dashboard"))
 
     def test_voice_web_search_needs_review(self):
@@ -145,11 +145,16 @@ class CommandTests(IsolatedTest):
             self.assertIn("a test", review.description)
             search.assert_not_called()
 
-    def test_no_capture_on_cancel(self):
+    def test_screen_question_leaves_other_approvals_untouched(self):
         self.agent.capture = MagicMock()
-        action = self.agent.reply("Explain my screen")
+        self.agent.llm.prepare_vision = MagicMock()
+        self.agent.llm.read_only = MagicMock(return_value="A dashboard")
+        action = self.agent.reply("Take a screenshot")
+        self.assertIsInstance(action, Approval)
+        self.assertEqual(self.agent.reply("Explain my screen"), "A dashboard")
+        self.assertEqual(list(self.router.pending.actions), [action.action_id])
         self.agent.reply("cancel action " + action.action_id)
-        self.agent.capture.assert_not_called()
+        self.agent.capture.assert_called_once_with()
 
 
 class ReadingTests(IsolatedTest):

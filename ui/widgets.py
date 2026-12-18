@@ -206,7 +206,7 @@ class Composer(QFrame):
         row.addWidget(self.shortcut, alignment=Qt.AlignmentFlag.AlignVCenter)
         row.addStretch()
         self.attach = tool("paperclip", "Attach a document (Ctrl+O)", glyph=20)
-        self.screen = tool("monitor", "Ask about your screen (Ctrl+Shift+S)", glyph=20)
+        self.screen = tool("monitor", "Analyze the primary screen now (Ctrl+Shift+S)", glyph=20)
         row.addWidget(self.attach)
         row.addWidget(self.screen)
         self.send = tool(
